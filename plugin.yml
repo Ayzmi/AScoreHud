@@ -1,14 +1,11 @@
 name: ScoreHud
 main: Ifera\ScoreHud\ScoreHud
-api: 5.0.0
-version: 8.0.0
-author: Ifera
-description: Add fully customizable scoreboards to your server.
-
-virions:
-- ScoreFactory
-- UpdateNotifier
-- ConfigUpdater
+version: 8.1.1
+api: [5.46.0]
+authors:
+  - Ayzmi
+description: Fully customizable, event driven scoreboards for Altay (API 5.46+).
+website: https://github.com/Ayzmi/ScoreHud
 
 permissions:
   sh.command.sh:
