@@ -1,56 +1,158 @@
-<img align="right" width="auto" height="260" src="https://github.com/JackMD/ScoreHud/blob/master/meta/ScoreHud.PNG" alt="ScoreHud Banner">
+<img align="right" width="auto" height="260" src="meta/ScoreHud.PNG" alt="ScoreHud Banner">
 
 # ScoreHud
 
-| Discord | License | Poggit | Release |
-|:--:|:--:|:--:|:--:|
-|[![Chat](https://img.shields.io/badge/chat-on%20discord-7289da.svg)](https://discord.gg/urQt6ETgYu)|[![GitHub license](https://img.shields.io/github/license/Ifera/ScoreHud.svg)](https://github.com/Ifera/ScoreHud/blob/master/LICENSE)|[![Poggit-CI](https://poggit.pmmp.io/ci.shield/Ifera/ScoreHud/ScoreHud)](https://poggit.pmmp.io/ci/Ifera/ScoreHud/ScoreHud)|[![](https://poggit.pmmp.io/shield.state/ScoreHud)](https://poggit.pmmp.io/p/ScoreHud)|
+[![Latest release](https://img.shields.io/github/v/release/Ayzmi/ScoreHud?label=release)](https://github.com/Ayzmi/ScoreHud/releases/latest)
+[![License](https://img.shields.io/github/license/Ayzmi/ScoreHud)](LICENSE)
+[![Altay](https://img.shields.io/badge/Altay-5.46%2B-blue)](https://getaltay.org)
 
-#### A highly customizable plugin to add Scoreboards on your Minecraft: Bedrock Server.
+Fully customizable, event driven scoreboards for **Minecraft: Bedrock Edition** servers running
+[Altay](https://getaltay.org).
 
-Click [here](https://github.com/Ifera/ScoreHud/blob/master/changelogs/8.0.0.md) to view the latest **changelog**.
+This is the Altay fork of [Ifera/ScoreHud](https://github.com/Ifera/ScoreHud), maintained by
+[Ayzmi](https://github.com/Ayzmi). It targets the Altay 5.46 API line and is distributed as a single
+self-contained phar — no extra library phar, no `libs/` folder, no Poggit build required.
 
-### Features:
+## Features
 
- - This plugin adds **scoreboard** to your server.
- - Completely **Event Driven**!! Goodbye tasks!
- - Everything is customizable.
- - Easy and simple API for developers to use and integrate ScoreHud.
- - Some basic tags are integrated within ScoreHud.
- - You can find more tags support in the [ScoreHudX](https://github.com/Ifera/ScoreHudX) repo.
- 
-### Available Tags:
+- Scoreboard that updates on events instead of a repeating task.
+- Everything is configurable: title, lines, per-world boards, disabled worlds, timezone.
+- Built-in tags for player, world, server, position, health, XP, TPS and time.
+- Developer API for adding your own tags from another plugin.
+- Works with multiple worlds on one server.
 
-- Please visit the wiki [here](https://github.com/Ifera/ScoreHud/wiki/Available-Tags) for a list of in-built tags provided by ScoreHud.
-- Please check out the [ScoreHudX](https://github.com/Ifera/ScoreHudX) repo for more tags.
-- Also read the [discussions](https://github.com/Ifera/ScoreHudX/discussions).
+## Requirements
 
-### How to setup?
+- **Altay 5.46.0 or newer** (`api: [5.46.0]`).
+- Tested on **Altay 5.46.1** with Minecraft Bedrock **1.26.70**.
 
- - Put the plugin in your plugins folder.
- - Start and then stop the server.
- - Edit the `config.yml` and `scorehud.yml` to suit your needs.
- - Restart and enjoy.
- 
-### FAQs:
+> Do not use the Poggit build on Altay. It targets the PocketMine-MP 4 API and does not bundle the
+> Altay version of the ScoreFactory library.
 
-**Q: Help I am getting this error. `Required extension Core has an incompatible version (7.x.y not >=7.4)`**<br />
-A: This means that the PHP binary that your server is using is outdated. Please update it to v7.4 or greater to continue using ScoreHud. <br /><br />
-**Q: How many lines can I set in `default-board`?**<br />
-A: You can set 1 to 15 lines in `default-board`. <br /><br />
-**Q: How many `server-names` can I set?**<br />
-A: You can set infinite many number of `server-names`. <br /><br />
-**Q: I am having problems and cannot set the plugin correctly. What do I do?**<br />
-A: Well you can always open a new issue on this repository or contact me via Discord: `Ifera#3717` or Twitter: `@ifera_tr`. <br /><br />
-**Q: I like the plugin. What do I do?**<br />
-A: Well, that is extremely fortunate. Why not to star this repository and might as well a good review on [poggit](https://poggit.pmmp.io/p/ScoreHud).<br /><br />
-**Q: What happened to addons?**<br />
-A: Addons system being simple and similar to pocketmine had some flaws especially when combined with tasks caused a great deal of lag. ScoreHud is now event driven and no longer depends on tasks, so it was only fitting to remove addon support as a whole. <br />
+## Installation
 
-### Changelogs:
+1. Download `ScoreHud.phar` from [Releases](https://github.com/Ayzmi/ScoreHud/releases/latest).
+2. Put it in the server's `plugins/` folder.
+3. Start the server, then stop it again so the default configs are written.
+4. Edit `plugins/ScoreHud/config.yml` and `plugins/ScoreHud/scorehud.yml`.
+5. Restart the server. `plugins` in the console should list `ScoreHud`.
 
- - Visit [here](https://github.com/Ifera/ScoreHud/tree/master/changelogs).
+## Configuration
 
-### For Developers:
+Minimal `scorehud.yml`:
 
- - Refer to [wiki](https://github.com/Ifera/ScoreHud/wiki).
+```yaml
+titles:
+  flicker: false
+  title: "§l§aMy §dServer"
+
+default-board:
+  - ""
+  - "§dName: §5{scorehud.name}"
+  - ""
+  - "§bOnline: §a{scorehud.online} §c/ §d{scorehud.max_online}"
+  - "§bTPS: §a{scorehud.tps}"
+  - ""
+  - "§6Welcome!"
+```
+
+A board can have up to 15 lines. Per-world boards are configured through `scoreboards` in
+`scorehud.yml` after enabling `multi-world.active` in `config.yml`.
+
+### Built-in tags
+
+| Tag | Value |
+| --- | --- |
+| `{scorehud.name}`, `{scorehud.real_name}` | Player name |
+| `{scorehud.display_name}` | Player display name |
+| `{scorehud.online}` / `{scorehud.max_online}` | Online players / slot limit |
+| `{scorehud.world_player_count}` | Players in the same world |
+| `{scorehud.world_name}`, `{scorehud.level_name}` | World display name |
+| `{scorehud.world_folder_name}`, `{scorehud.level_folder_name}` | World folder name |
+| `{scorehud.x}`, `{scorehud.y}`, `{scorehud.z}` | Player position |
+| `{scorehud.health}` / `{scorehud.max_health}` | Health |
+| `{scorehud.xp_level}`, `{scorehud.xp_progress}`, `{scorehud.xp_remainder}`, `{scorehud.xp_current_total}` | XP |
+| `{scorehud.item_name}` / `{scorehud.item_count}` | Held item |
+| `{scorehud.tps}` / `{scorehud.load}` | Server TPS / tick usage |
+| `{scorehud.ping}` / `{scorehud.ip}` | Network info |
+| `{scorehud.time}` / `{scorehud.date}` | Server time / date |
+| `{scorehud.memory_main_thread}`, `{scorehud.memory_total}`, `{scorehud.memory_virtual}`, `{scorehud.memory_heap}`, `{scorehud.memory_global}` | Memory (enable `tag-factory.enable-memory-tags`) |
+
+## Commands and permissions
+
+| Command | Description |
+| --- | --- |
+| `/scorehud on` | Enable the scoreboard for yourself |
+| `/scorehud off` | Disable the scoreboard for yourself |
+| `/scorehud about` | Plugin information |
+| `/scorehud help` | Command usage |
+
+Alias: `/sh`. Permission: `sh.command.sh` (granted by default).
+
+## Building
+
+Requirements: PHP 8.1+ with the `phar` extension.
+
+```bash
+php -d phar.readonly=0 build.php
+```
+
+Windows PowerShell:
+
+```powershell
+.\build.ps1 -Php "C:\path\to\php.exe"
+```
+
+The phar is written to `dist/ScoreHud.phar`. The build bundles the plugin sources and the libraries
+in `virions/` (ScoreFactory and ConfigUpdater) into one file, so the result is self-contained.
+
+### Project layout
+
+```
+src/                    Plugin sources
+resources/              Default config files
+virions/ScoreFactory/   Altay fork of the scoreboard library
+virions/ConfigUpdater/  Config migration library
+build.php               Phar builder
+.github/workflows/      CI build and tagged releases
+```
+
+## Releases
+
+Pushing a tag that starts with `v` runs the release workflow: it builds `ScoreHud.phar` and attaches
+it to a new GitHub release.
+
+```bash
+git tag v8.1.1
+git push origin v8.1.1
+```
+
+Update `version` in `plugin.yml` before tagging.
+
+## Developer API
+
+Other plugins can add or update tags through the events in `Ifera\ScoreHud\event`:
+
+- `PlayerTagUpdateEvent`, `PlayerTagsUpdateEvent`
+- `ServerTagUpdateEvent`, `ServerTagsUpdateEvent`
+- `TagsResolveEvent`
+
+```php
+use Ifera\ScoreHud\event\PlayerTagUpdateEvent;
+use Ifera\ScoreHud\scoreboard\ScoreTag;
+
+(new PlayerTagUpdateEvent($player, new ScoreTag("myplugin.coins", "150")))->call();
+```
+
+Then use `{myplugin.coins}` in `scorehud.yml`. The original
+[ScoreHud wiki](https://github.com/Ifera/ScoreHud/wiki) documents the tag system in more detail.
+
+## Credits
+
+ScoreHud was created by [Ifera](https://github.com/Ifera) (formerly JackMD). The Altay port and this
+fork are maintained by [Ayzmi](https://github.com/Ayzmi). Thanks to the Altay team for the server
+platform and the ScoreFactory port.
+
+## License
+
+Licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
