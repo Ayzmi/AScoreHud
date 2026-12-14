@@ -50,7 +50,7 @@ class ScoreHudCommand extends Command implements PluginOwned{
 	use PluginOwnedTrait;
 
 	public function __construct(ScoreHud $plugin){
-		parent::__construct("ascorehud", "Manage your AScoreHud scoreboard", "/ascorehud <on|off|status|about|help>", ["ash", "scorehud", "sh"]);
+		parent::__construct("ascorehud", "Manage your AScoreHud scoreboard", "/ascorehud <on|off|toggle|status|reload|about|help>", ["ash", "scorehud", "sh"]);
 		$this->setPermission("ascorehud.command");
 
 		$this->owningPlugin = $plugin;
@@ -76,9 +76,24 @@ class ScoreHudCommand extends Command implements PluginOwned{
 			$sender->sendMessage(ScoreHudSettings::PREFIX . "§6AScoreHud commands:");
 			$sender->sendMessage("§e/ascorehud on §7- enable the scoreboard for yourself");
 			$sender->sendMessage("§e/ascorehud off §7- disable the scoreboard for yourself");
+			$sender->sendMessage("§e/ascorehud toggle §7- switch the scoreboard on or off");
 			$sender->sendMessage("§e/ascorehud status §7- show your current setting");
+			if($sender->hasPermission("ascorehud.admin")){
+				$sender->sendMessage("§e/ascorehud reload §7- reload config.yml and scorehud.yml (admin)");
+			}
 			$sender->sendMessage("§e/ascorehud about §7- plugin information");
 			$sender->sendMessage("§7Aliases: §e/ash§7, §e/scorehud§7, §e/sh");
+
+			return true;
+		}
+
+		if($subCommand === "reload"){
+			if(!$sender->hasPermission("ascorehud.admin")){
+				$sender->sendMessage(ScoreHudSettings::PREFIX . "§cYou do not have permission to do that. Permission: §eascorehud.admin");
+			}else{
+				$this->owningPlugin->reloadConfigs();
+				$sender->sendMessage(ScoreHudSettings::PREFIX . "§aConfiguration reloaded. Scoreboards rebuilt for all online players.");
+			}
 
 			return true;
 		}
@@ -92,18 +107,9 @@ class ScoreHudCommand extends Command implements PluginOwned{
 		switch($subCommand){
 			case "on":
 				if(HelperUtils::isDisabled($sender)){
-					$session = PlayerManager::get($sender);
-
-					if($session === null){
-						$sender->sendMessage(ScoreHudSettings::PREFIX . "§cYour player session is not ready yet. Try again in a moment.");
-
-						return true;
+					if($this->enableScoreboard($sender)){
+						$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard enabled.");
 					}
-
-					HelperUtils::destroy($sender);
-					$session->handle();
-
-					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard enabled.");
 				}else{
 					$sender->sendMessage(ScoreHudSettings::PREFIX . "§cThe scoreboard is already enabled for you.");
 				}
@@ -111,29 +117,62 @@ class ScoreHudCommand extends Command implements PluginOwned{
 
 			case "off":
 				if(!HelperUtils::isDisabled($sender)){
-					try{
-						ScoreFactory::removeObjective($sender);
-					}catch(ScoreFactoryException $exception){
-						$this->owningPlugin->getLogger()->debug("Unable to remove the scoreboard objective: " . $exception->getMessage());
-					}
-
-					HelperUtils::disable($sender);
-
+					$this->disableScoreboard($sender);
 					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard disabled. Use §e/ascorehud on§a to show it again.");
 				}else{
 					$sender->sendMessage(ScoreHudSettings::PREFIX . "§cThe scoreboard is already disabled for you.");
 				}
 			break;
 
+			case "toggle":
+				if(HelperUtils::isDisabled($sender)){
+					if($this->enableScoreboard($sender)){
+						$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard enabled.");
+					}
+				}else{
+					$this->disableScoreboard($sender);
+					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard disabled.");
+				}
+			break;
+
 			case "status":
-				$sender->sendMessage(ScoreHudSettings::PREFIX . (HelperUtils::isDisabled($sender) ? "§cThe scoreboard is disabled for you." : "§aThe scoreboard is enabled for you."));
+				if(HelperUtils::isDisabled($sender)){
+					$sender->sendMessage(ScoreHudSettings::PREFIX . "§cThe scoreboard is disabled for you.");
+				}else{
+					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aThe scoreboard is enabled for you (§7world: §e" . $sender->getWorld()->getFolderName() . "§a).");
+				}
 			break;
 
 			default:
-				$sender->sendMessage(ScoreHudSettings::PREFIX . "§cUsage: /ascorehud <on|off|status|about|help>");
+				$sender->sendMessage(ScoreHudSettings::PREFIX . "§cUsage: /ascorehud <on|off|toggle|status|reload|about|help>");
 			break;
 		}
 
 		return true;
+	}
+
+	private function enableScoreboard(Player $player): bool{
+		$session = PlayerManager::get($player);
+
+		if($session === null){
+			$player->sendMessage(ScoreHudSettings::PREFIX . "§cYour player session is not ready yet. Try again in a moment.");
+
+			return false;
+		}
+
+		HelperUtils::destroy($player);
+		$session->handle();
+
+		return true;
+	}
+
+	private function disableScoreboard(Player $player): void{
+		try{
+			ScoreFactory::removeObjective($player);
+		}catch(ScoreFactoryException $exception){
+			$this->owningPlugin->getLogger()->debug("Unable to remove the scoreboard objective: " . $exception->getMessage());
+		}
+
+		HelperUtils::disable($player);
 	}
 }

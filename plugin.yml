@@ -1,6 +1,6 @@
 name: AScoreHud
 main: Ifera\ScoreHud\ScoreHud
-version: 9.0.1
+version: 9.1.0
 api: [5.46.0]
 authors:
   - Ayzmi
@@ -12,3 +12,6 @@ permissions:
   ascorehud.command:
     default: true
     description: Allow players to use the /ascorehud command.
+  ascorehud.admin:
+    default: op
+    description: Allow players to reload the AScoreHud configuration with /ascorehud reload.

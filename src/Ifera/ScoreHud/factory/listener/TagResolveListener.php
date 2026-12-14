@@ -6,13 +6,16 @@ namespace Ifera\ScoreHud\factory\listener;
 use Ifera\ScoreHud\event\TagsResolveEvent;
 use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
+use Ifera\ScoreHud\utils\Utils;
 use pocketmine\event\Listener;
 use pocketmine\utils\Process;
 use function count;
 use function date;
 use function explode;
+use function max;
 use function number_format;
 use function round;
+use function strtolower;
 
 class TagResolveListener implements Listener{
 
@@ -99,6 +102,35 @@ class TagResolveListener implements Listener{
 
 			case "max_health":
 				$value = $player->getMaxHealth();
+			break;
+
+			case "health_percent":
+				$maxHealth = $player->getMaxHealth();
+				$value = $maxHealth > 0 ? (int) round(($player->getHealth() / $maxHealth) * 100) : 0;
+			break;
+
+			case "food":
+				$value = $player->getHungerManager()->getFood();
+			break;
+
+			case "max_food":
+				$value = $player->getHungerManager()->getMaxFood();
+			break;
+
+			case "gamemode":
+				$value = strtolower($player->getGamemode()->name);
+			break;
+
+			case "facing":
+				$value = Utils::getFacing($player->getLocation()->getYaw());
+			break;
+
+			case "chunk_x":
+				$value = $player->getPosition()->getFloorX() >> 4;
+			break;
+
+			case "chunk_z":
+				$value = $player->getPosition()->getFloorZ() >> 4;
 			break;
 
 			case "xp_level":

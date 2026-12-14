@@ -35,7 +35,8 @@ for a self-contained Altay build:
 
 - Event-driven scoreboards instead of a permanent repeating refresh task.
 - Fully configurable title, lines, per-world boards and disabled worlds.
-- Built-in tags for player, world, server, position, health, XP, TPS, time and memory.
+- Built-in tags for player, world, server, position, health, food, XP, gamemode, facing, TPS, time and memory.
+- `/ascorehud reload` for operators: reloads both config files and rebuilds every online board without a restart.
 - Batch tag updates, so several tags on one line are sent in one update.
 - Automatic board rebuild after teleporting or respawning.
 - Developer API for adding tags from other plugins.
@@ -101,7 +102,11 @@ A board can have up to 15 lines. Per-world boards are configured through `scoreb
 | `{scorehud.world_name}`, `{scorehud.level_name}` | World display name |
 | `{scorehud.world_folder_name}`, `{scorehud.level_folder_name}` | World folder name |
 | `{scorehud.x}`, `{scorehud.y}`, `{scorehud.z}` | Player position |
-| `{scorehud.health}` / `{scorehud.max_health}` | Health |
+| `{scorehud.health}` / `{scorehud.max_health}` / `{scorehud.health_percent}` | Health / health as % of max |
+| `{scorehud.food}` / `{scorehud.max_food}` | Hunger level |
+| `{scorehud.gamemode}` | `survival`, `creative`, `adventure` or `spectator` |
+| `{scorehud.facing}` | Facing direction: `north`, `south`, `east` or `west` |
+| `{scorehud.chunk_x}` / `{scorehud.chunk_z}` | Chunk coordinates |
 | `{scorehud.xp_level}`, `{scorehud.xp_progress}`, `{scorehud.xp_remainder}`, `{scorehud.xp_current_total}` | XP |
 | `{scorehud.item_name}` / `{scorehud.item_count}` | Held item |
 | `{scorehud.tps}` / `{scorehud.load}` | Server TPS / tick usage |
@@ -115,11 +120,15 @@ A board can have up to 15 lines. Per-world boards are configured through `scoreb
 | --- | --- |
 | `/ascorehud on` | Enable the scoreboard for yourself |
 | `/ascorehud off` | Disable the scoreboard for yourself |
-| `/ascorehud status` | Show whether the scoreboard is enabled |
+| `/ascorehud toggle` | Switch the scoreboard on or off |
+| `/ascorehud status` | Show whether the scoreboard is enabled (and in which world) |
+| `/ascorehud reload` | Reload `config.yml` and `scorehud.yml` and rebuild all boards (permission `ascorehud.admin`, default: op) |
 | `/ascorehud about` | Plugin information |
 | `/ascorehud help` | Command usage |
 
 Aliases: `/ash`, `/scorehud`, `/sh`. Permission: `ascorehud.command` (granted by default).
+Reloading additionally needs `ascorehud.admin` (granted to operators by default); note that task
+periods (tag factory update period, flickering titles) keep their startup values until restart.
 
 ## Building
 
@@ -159,8 +168,8 @@ Pushing a tag that starts with `v` runs the release workflow: it lints the sourc
 `AScoreHud.phar`, verifies its SHA-256 checksum and attaches both files to a GitHub release.
 
 ```bash
-git tag v9.0.1
-git push origin v9.0.1
+git tag v9.1.0
+git push origin v9.1.0
 ```
 
 Update `version` in `plugin.yml` and add `changelogs/<version>.md` before tagging.
@@ -171,7 +180,7 @@ The hub builds a plugin from a public GitHub tag and packages only `plugin.yml`,
 `resources/`. AScoreHud is laid out for exactly that flow: the vendored libraries are part of
 `src/`, so the hub build contains everything the plugin needs at runtime.
 
-1. Push a tag such as `v9.0.1`.
+1. Push a tag such as `v9.1.0`.
 2. Open [hub.getaltay.org/submit](https://hub.getaltay.org/submit).
 3. Pick the repository and the new tag. Use an unused version number.
 4. Wait for moderator review before the plugin appears in the hub.

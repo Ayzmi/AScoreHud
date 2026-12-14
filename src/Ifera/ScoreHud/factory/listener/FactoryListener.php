@@ -8,11 +8,13 @@ use Ifera\ScoreHud\event\PlayerTagUpdateEvent;
 use Ifera\ScoreHud\event\ServerTagUpdateEvent;
 use Ifera\ScoreHud\scoreboard\ScoreTag;
 use Ifera\ScoreHud\ScoreHud;
+use Ifera\ScoreHud\utils\Utils;
 use pocketmine\event\entity\EntityDamageEvent;
 use pocketmine\event\entity\EntityRegainHealthEvent;
 use pocketmine\event\entity\EntityTeleportEvent;
 use pocketmine\event\Listener;
 use pocketmine\event\player\PlayerExperienceChangeEvent;
+use pocketmine\event\player\PlayerGameModeChangeEvent;
 use pocketmine\event\player\PlayerItemHeldEvent;
 use pocketmine\event\player\PlayerJoinEvent;
 use pocketmine\event\player\PlayerMoveEvent;
@@ -21,6 +23,9 @@ use pocketmine\player\Player;
 use pocketmine\scheduler\ClosureTask;
 use pocketmine\world\World;
 use function count;
+use function max;
+use function round;
+use function strtolower;
 
 class FactoryListener implements Listener{
 
@@ -28,6 +33,8 @@ class FactoryListener implements Listener{
 	private array $pendingHealthUpdates = [];
 	/** @var array<string, true> */
 	private array $pendingXpUpdates = [];
+	/** @var array<string, string> */
+	private array $lastFacing = [];
 
 	public function __construct(private ScoreHud $plugin){}
 
@@ -39,6 +46,7 @@ class FactoryListener implements Listener{
 	}
 
 	public function onQuit(PlayerQuitEvent $event): void{
+		unset($this->lastFacing[$event->getPlayer()->getUniqueId()->toString()]);
 		$world = $event->getPlayer()->getWorld();
 
 		// PlayerQuitEvent is fired before the player is removed from the world.
@@ -78,21 +86,44 @@ class FactoryListener implements Listener{
 		$this->scheduleXpUpdate($player);
 	}
 
+	public function onGameModeChange(PlayerGameModeChangeEvent $event): void{
+		// The event fires before the new gamemode is applied, so read the
+		// gamemode from the event instead of the player.
+		(new PlayerTagsUpdateEvent($event->getPlayer(), [
+			new ScoreTag("scorehud.gamemode", strtolower($event->getNewGamemode()->name))
+		]))->call();
+	}
+
 	public function onMove(PlayerMoveEvent $event): void{
 		$from = $event->getFrom();
 		$to = $event->getTo();
+		$player = $event->getPlayer();
+		$uuid = $player->getUniqueId()->toString();
 
-		if($from->getFloorX() === $to->getFloorX() && $from->getFloorY() === $to->getFloorY() && $from->getFloorZ() === $to->getFloorZ()){
+		$coordsChanged = $from->getFloorX() !== $to->getFloorX() || $from->getFloorY() !== $to->getFloorY() || $from->getFloorZ() !== $to->getFloorZ();
+		$facing = Utils::getFacing($to->getYaw());
+		$facingChanged = ($this->lastFacing[$uuid] ?? null) !== $facing;
+
+		if(!$coordsChanged && !$facingChanged){
 			return;
 		}
 
-		$player = $event->getPlayer();
+		$this->lastFacing[$uuid] = $facing;
+		$tags = [];
 
-		(new PlayerTagsUpdateEvent($player, [
-			new ScoreTag("scorehud.x", (string) $to->getFloorX()),
-			new ScoreTag("scorehud.y", (string) $to->getFloorY()),
-			new ScoreTag("scorehud.z", (string) $to->getFloorZ())
-		]))->call();
+		if($coordsChanged){
+			$tags[] = new ScoreTag("scorehud.x", (string) $to->getFloorX());
+			$tags[] = new ScoreTag("scorehud.y", (string) $to->getFloorY());
+			$tags[] = new ScoreTag("scorehud.z", (string) $to->getFloorZ());
+			$tags[] = new ScoreTag("scorehud.chunk_x", (string) ($to->getFloorX() >> 4));
+			$tags[] = new ScoreTag("scorehud.chunk_z", (string) ($to->getFloorZ() >> 4));
+		}
+
+		if($facingChanged){
+			$tags[] = new ScoreTag("scorehud.facing", $facing);
+		}
+
+		(new PlayerTagsUpdateEvent($player, $tags))->call();
 	}
 
 	public function onTeleport(EntityTeleportEvent $event): void{
@@ -135,9 +166,12 @@ class FactoryListener implements Listener{
 	}
 
 	private function updateHealth(Player $player): void{
+		$maxHealth = $player->getMaxHealth();
+
 		(new PlayerTagsUpdateEvent($player, [
 			new ScoreTag("scorehud.health", (string) $player->getHealth()),
-			new ScoreTag("scorehud.max_health", (string) $player->getMaxHealth())
+			new ScoreTag("scorehud.max_health", (string) $maxHealth),
+			new ScoreTag("scorehud.health_percent", (string) (int) round(($player->getHealth() / max(1, $maxHealth)) * 100))
 		]))->call();
 	}
 

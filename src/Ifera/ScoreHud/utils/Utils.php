@@ -37,9 +37,13 @@ use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
 use jackmd\ConfigUpdater\ConfigUpdater;
 use jackmd\scorefactory\ScoreFactory;
+use function abs;
 use function class_exists;
+use function cos;
 use function date_default_timezone_set;
+use function deg2rad;
 use function in_array;
+use function sin;
 use function preg_match_all;
 use function preg_quote;
 use function timezone_identifiers_list;
@@ -98,6 +102,22 @@ class Utils{
 		}
 
 		return $return;
+	}
+
+	/**
+	 * Resolves the compass direction a yaw points to, using the same
+	 * convention as Entity::getDirectionVector():
+	 * x = -sin(yaw), z = cos(yaw). Yaw 0 faces south (+Z).
+	 */
+	public static function getFacing(float $yaw): string{
+		$x = -sin(deg2rad($yaw));
+		$z = cos(deg2rad($yaw));
+
+		if(abs($x) > abs($z)){
+			return $x > 0 ? "east" : "west";
+		}
+
+		return $z > 0 ? "south" : "north";
 	}
 
 	public static function setTimezone(): bool{

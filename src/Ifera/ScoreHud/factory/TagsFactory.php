@@ -3,7 +3,7 @@ declare(strict_types = 1);
 
 namespace Ifera\ScoreHud\factory;
 
-use Ifera\ScoreHud\event\PlayerTagUpdateEvent;
+use Ifera\ScoreHud\event\PlayerTagsUpdateEvent;
 use Ifera\ScoreHud\event\ServerTagsUpdateEvent;
 use Ifera\ScoreHud\factory\listener\FactoryListener;
 use Ifera\ScoreHud\factory\listener\TagResolveListener;
@@ -29,7 +29,13 @@ class TagsFactory{
 			$server = $plugin->getServer();
 
 			foreach($server->getOnlinePlayers() as $player){
-				(new PlayerTagUpdateEvent($player, new ScoreTag("scorehud.ping", (string) ($player->getNetworkSession()->getPing() ?? 0))))->call();
+				$hunger = $player->getHungerManager();
+
+				(new PlayerTagsUpdateEvent($player, [
+					new ScoreTag("scorehud.ping", (string) ($player->getNetworkSession()->getPing() ?? 0)),
+					new ScoreTag("scorehud.food", (string) $hunger->getFood()),
+					new ScoreTag("scorehud.max_food", (string) $hunger->getMaxFood())
+				]))->call();
 			}
 
 			$serverTags = [

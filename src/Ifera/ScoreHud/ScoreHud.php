@@ -49,6 +49,7 @@ use pocketmine\plugin\PluginBase;
 use pocketmine\utils\Config;
 use pocketmine\utils\SingletonTrait;
 use function copy;
+use function count;
 use function file_exists;
 use function is_array;
 use function is_dir;
@@ -233,6 +234,26 @@ class ScoreHud extends PluginBase{
 		return $load;
 	}
 
+	/**
+	 * Reloads config.yml and scorehud.yml from disk and rebuilds the
+	 * scoreboard of every online player, without restarting the server.
+	 * Note: task periods (tag factory update period, flickering titles)
+	 * still use the values from startup.
+	 */
+	public function reloadConfigs(): void{
+		$this->reloadConfig();
+		$this->scoreConfig = new Config($this->getDataFolder() . "scorehud.yml", Config::YAML);
+
+		ScoreHudSettings::destroy();
+		ScoreHudSettings::init($this);
+
+		foreach(PlayerManager::getAll() as $session){
+			$session->handle();
+		}
+
+		$this->getLogger()->info("AScoreHud configuration reloaded (" . count(PlayerManager::getAll()) . " player board(s) rebuilt).");
+	}
+
 	public function getScoreConfig(): Config{
 		if($this->scoreConfig === null){
 			throw new \LogicException("scorehud.yml has not been loaded yet.");
@@ -247,7 +268,11 @@ class ScoreHud extends PluginBase{
 		}
 
 		if(HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
-			ScoreFactory::removeObjective($player);
+			try{
+				ScoreFactory::removeObjective($player);
+			}catch(ScoreFactoryException $exception){
+				$this->getLogger()->debug("Unable to remove the scoreboard objective: " . $exception->getMessage());
+			}
 
 			return;
 		}
