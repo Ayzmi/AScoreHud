@@ -1,5 +1,5 @@
 {
-    "name": "buchwasa/scorefactory",
+    "name": "altayofficial/scorefactory",
     "description": "Simple library for making scoreboards in Altay",
     "type": "library",
     "authors": [
@@ -10,14 +10,11 @@
         }
     ],
     "require": {
-        "php": "^8.0",
-        "altayofficial/altay": "^5.34.0"
-    },
-    "require-dev": {
-        "phpstan/phpstan": "^0.12.99"
+        "php": "^8.1",
+        "altayofficial/altay": "^5.46.0"
     },
     "extra": {
-        "virion":{
+        "virion": {
             "spec": "3.0",
             "namespace-root": "jackmd\\scorefactory"
         }

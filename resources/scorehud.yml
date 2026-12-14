@@ -1,4 +1,8 @@
 ---
+# AScoreHud scoreboard configuration
+# Rebranded fork of ScoreHud, maintained by Ayzmi.
+# Original ScoreHud by Ifera (https://github.com/Ifera/ScoreHud).
+#
 # DO NOT EDIT THIS VALUE.
 # ONLY FOR INTERNAL USE.
 scorehud-version: 3
@@ -20,14 +24,14 @@ titles:
   period: 5
 
   # A simple title that will be displayed for scoreboard.
-  title: "§l§aServer §dName"
+  title: "§l§aMy §dServer"
 
   # Changing titles. Add as many as you desire.
   lines:
-  - "§l§aServer §dName"
-  - "§l§bServer §cName"
-  - "§l§cServer §bName"
-  - "§l§dServer §aName"
+  - "§l§aMy §dServer"
+  - "§l§bMy §cServer"
+  - "§l§cMy §bServer"
+  - "§l§dMy §aServer"
 
 # ==================
 # IMPORTANT NOTE:
@@ -35,7 +39,7 @@ titles:
 # You can only set a maximum of 15 lines and no more. #blameMOJANG
 #
 # Note: You no longer need BasicScore plugin as those tags
-# are implemented within ScoreHud now.
+# are implemented within AScoreHud now.
 #
 # You can find some pre-made tags from the ScoreHudX repo:
 # https://github.com/Ifera/ScoreHudX
@@ -56,8 +60,9 @@ default-board:
 - "§dName: §5{scorehud.name}"
 - ""
 - "§bOnline: §a{scorehud.online} §c/ §d{scorehud.max_online}"
+- "§bTPS: §a{scorehud.tps}"
 - ""
-- "§6Please Vote for us!"
+- "§6Welcome!"
 
 # If you want to display different scoreboards for every world
 # then set 'multi-world.active' to true in config.yml.

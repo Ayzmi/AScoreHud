@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Builds dist/ScoreHud.phar from this repository.
+ * Builds dist/AScoreHud.phar from this repository.
  *
  * Usage (from the repository root):
  *   php -d phar.readonly=0 build.php
@@ -12,7 +12,8 @@ declare(strict_types=1);
  * virions/ so the resulting file is self-contained (no libs folder needed).
  */
 
-const OUTPUT = __DIR__ . '/dist/ScoreHud.phar';
+const PLUGIN_NAME = 'AScoreHud';
+const OUTPUT = __DIR__ . '/dist/AScoreHud.phar';
 
 if((int) ini_get('phar.readonly') !== 0){
 	fwrite(STDERR, "phar.readonly is enabled. Run: php -d phar.readonly=0 build.php" . PHP_EOL);
@@ -20,6 +21,13 @@ if((int) ini_get('phar.readonly') !== 0){
 }
 
 $root = __DIR__;
+
+foreach(['plugin.yml', 'LICENSE', 'resources', 'src', 'virions/ScoreFactory/src', 'virions/ConfigUpdater/src'] as $required){
+	if(!file_exists($root . '/' . $required)){
+		fwrite(STDERR, "Missing required path: $required" . PHP_EOL);
+		exit(1);
+	}
+}
 
 /** @return string[] */
 function collectFiles(string $directory) : array{
@@ -79,6 +87,8 @@ $phar->stopBuffering();
 $size = filesize(OUTPUT);
 $hash = hash_file('sha256', OUTPUT);
 
-echo "Built: " . OUTPUT . PHP_EOL;
-echo "Size:  " . number_format($size / 1024, 1) . " KB" . PHP_EOL;
+file_put_contents(OUTPUT . '.sha256', $hash . '  ' . PLUGIN_NAME . '.phar' . PHP_EOL);
+
+echo "Built:  " . OUTPUT . PHP_EOL;
+echo "Size:   " . number_format($size / 1024, 1) . " KB" . PHP_EOL;
 echo "SHA256: $hash" . PHP_EOL;

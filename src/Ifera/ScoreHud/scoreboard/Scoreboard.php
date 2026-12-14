@@ -37,19 +37,18 @@ use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\session\PlayerSession;
 use Ifera\ScoreHud\utils\HelperUtils;
 use jackmd\scorefactory\ScoreFactory;
-use function array_count_values;
 use function array_keys;
-use function array_map;
 use function array_values;
-use function max;
+use function str_contains;
 use function str_repeat;
 use function str_replace;
 use function strlen;
+use function trim;
 
 class Scoreboard{
 
 	/** @var string[] */
-	private $formattedLines = [];
+	private array $formattedLines = [];
 
 	public function __construct(
 		private PlayerSession $session,
@@ -69,19 +68,38 @@ class Scoreboard{
 	}
 
 	/**
-	 * Returns the line containing the particular tag on the scoreboard.
+	 * Returns the first line containing the given tag or -1 when the tag
+	 * is not used by this board.
 	 */
-	public function getLineOfTag(ScoreTag $tag): int {
-		foreach ($this->lines as $index => $line){
-			if (trim($line) === "") continue;
-			if (str_contains($line, $tag->getId())) return $index;
+	public function getLineOfTag(ScoreTag $tag): int{
+		foreach($this->lines as $index => $line){
+			if(str_contains($line, $tag->getId())){
+				return $index;
+			}
 		}
 
 		return -1;
 	}
 
-	public function getLine(int $index): string {
-		return (string) $this->lines[$index];
+	/**
+	 * Returns every line containing the given tag.
+	 *
+	 * @return int[]
+	 */
+	public function getLinesOfTag(ScoreTag $tag): array{
+		$lines = [];
+
+		foreach($this->lines as $index => $line){
+			if(str_contains($line, $tag->getId())){
+				$lines[] = $index;
+			}
+		}
+
+		return $lines;
+	}
+
+	public function getLine(int $index): string{
+		return $this->lines[$index] ?? "";
 	}
 
 	/**
@@ -91,22 +109,23 @@ class Scoreboard{
 		return $this->tags;
 	}
 
+	/**
+	 * @param ScoreTag[] $tags
+	 */
 	public function setTags(array $tags): void{
 		$this->tags = $tags;
 	}
 
 	public function getTag(string $name, &$index = null): ?ScoreTag{
-		$tag = null;
-
 		foreach($this->tags as $key => $scoreTag){
 			if($scoreTag->getName() === $name || $scoreTag->getId() === $name){
-				$tag = $scoreTag;
 				$index = $key;
-				break;
+
+				return $scoreTag;
 			}
 		}
 
-		return $tag;
+		return null;
 	}
 
 	public function setTag(int $index, ScoreTag $tag): void{
@@ -116,6 +135,8 @@ class Scoreboard{
 	/**
 	 * Returns tags used by the scoreboard indexed by their
 	 * id followed by its value.
+	 *
+	 * @return array<string, string>
 	 */
 	public function getProcessedTags(): array{
 		$processedTags = [];
@@ -128,25 +149,44 @@ class Scoreboard{
 	}
 
 	public function handleSingleTagUpdate(ScoreTag $tag): self{
+		return $this->handleTagUpdates([$tag]);
+	}
+
+	/**
+	 * Updates all lines containing one of the given tags. Lines are only
+	 * recalculated and sent once, even when several tags share a line.
+	 *
+	 * @param ScoreTag[] $tags
+	 */
+	public function handleTagUpdates(array $tags): self{
 		$player = $this->session->getPlayer();
 
-		if(!$player->isOnline() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
+		if(!$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
 			return $this;
 		}
 
-		$tags = $this->getProcessedTags();
-		$index = $this->getLineOfTag($tag);
-		$line = $this->getLine($index);
+		$processedTags = $this->getProcessedTags();
+		$linesToSend = [];
 
-		$line = str_replace(
-			array_keys($tags),
-			array_values($tags),
-			$line
-		);
+		foreach($tags as $tag){
+			if(!$tag instanceof ScoreTag){
+				continue;
+			}
 
-		$this->formattedLines[$index] = " " . $line . " ";
+			foreach($this->getLinesOfTag($tag) as $index){
+				if(isset($linesToSend[$index])){
+					continue;
+				}
 
-		ScoreFactory::sendLine($player, $index + 1, ScoreFactory::setScoreLine($player, $index + 1, $this->formattedLines[$index]));
+				$line = $this->formatLine($this->getLine($index), $processedTags);
+				$this->formattedLines[$index] = $line;
+				$linesToSend[$index] = $line;
+			}
+		}
+
+		foreach($linesToSend as $index => $line){
+			ScoreFactory::sendLine($player, $index + 1, ScoreFactory::setScoreLine($player, $index + 1, $line));
+		}
 
 		return $this;
 	}
@@ -154,13 +194,21 @@ class Scoreboard{
 	public function update(): self{
 		$player = $this->session->getPlayer();
 
-		if(!$player->isOnline() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
+		if(!$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
 			return $this;
 		}
 
-		$i = 0;
 		$tags = $this->getProcessedTags();
-		$duplicateLines = [];
+		$formatted = [];
+		$duplicateCounts = [];
+		$usedLines = [];
+		$maxLength = 0;
+
+		foreach($this->lines as $line){
+			$maxLength = max($maxLength, strlen($line));
+		}
+
+		$i = 0;
 
 		foreach($this->lines as $index => $line){
 			$i++;
@@ -169,24 +217,30 @@ class Scoreboard{
 				break;
 			}
 
-			if($line === ""){
-				$this->lines[$index] = " ";
+			if(trim($line) === ""){
 				$line = " ";
 			}
 
-			if(array_count_values($this->lines)[$line] > 1){
-				$duplicateLines[] = $line;
-				$line = $line . str_repeat(" ", array_count_values($duplicateLines)[$line]);
+			$duplicateCounts[$line] = ($duplicateCounts[$line] ?? 0) + 1;
+
+			if($duplicateCounts[$line] > 1){
+				$line .= str_repeat(" ", $duplicateCounts[$line] - 1);
 			}
 
-			$line = " " . $line . (max(array_map("strlen", $this->lines)) === strlen($line) ? " " : "") . " ";
+			$line = " " . $line . ($maxLength === 0 || strlen($line) >= $maxLength ? " " : "") . " ";
+			$formattedLine = str_replace(array_keys($tags), array_values($tags), $line);
 
-			$this->formattedLines[$index] = str_replace(
-				array_keys($tags),
-				array_values($tags),
-				$line
-			);
+			// Minecraft does not render two scoreboard lines with the same
+			// text, so make repeated lines unique with trailing spaces.
+			while(isset($usedLines[$formattedLine])){
+				$formattedLine .= " ";
+			}
+
+			$usedLines[$formattedLine] = true;
+			$formatted[$index] = $formattedLine;
 		}
+
+		$this->formattedLines = $formatted;
 
 		return $this;
 	}
@@ -194,7 +248,7 @@ class Scoreboard{
 	public function display(): self{
 		$player = $this->session->getPlayer();
 
-		if(!$player->isOnline() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
+		if(!$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
 			return $this;
 		}
 
@@ -213,5 +267,16 @@ class Scoreboard{
 		ScoreFactory::sendLines($player);
 
 		return $this;
+	}
+
+	/**
+	 * @param array<string, string> $tags
+	 */
+	private function formatLine(string $line, array $tags): string{
+		if(trim($line) === ""){
+			$line = " ";
+		}
+
+		return " " . str_replace(array_keys($tags), array_values($tags), $line) . " ";
 	}
 }

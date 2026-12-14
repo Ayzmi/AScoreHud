@@ -36,19 +36,18 @@ namespace Ifera\ScoreHud\task;
 use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\session\PlayerManager;
 use pocketmine\scheduler\Task;
-use function is_null;
 
 class ScoreUpdateTitleTask extends Task{
 
 	public function __construct(private ScoreHud $plugin){}
 
-	public function onRun() : void{
+	public function onRun(): void{
 		foreach($this->plugin->getServer()->getOnlinePlayers() as $player){
-			if(is_null($session = PlayerManager::get($player))){
-				continue;
-			}
+			$session = PlayerManager::get($player);
 
-			$session->handle(null, true);
+			if($session !== null){
+				$session->handle(null, true);
+			}
 		}
 	}
 }

@@ -37,23 +37,29 @@ use Ifera\ScoreHud\ScoreHudSettings;
 
 class TitleUtils{
 
-	private static $titleIndex = 0;
+	private static int $titleIndex = 0;
 
 	public static function getTitle(bool $calledFromTask = false): string{
 		$title = ScoreHudSettings::getTitle();
 
-		if(ScoreHudSettings::areFlickeringTitlesEnabled()){
-			$titles = ScoreHudSettings::getTitles();
+		if(!ScoreHudSettings::areFlickeringTitlesEnabled()){
+			return $title;
+		}
 
-			if(!isset($titles[self::$titleIndex])){
-				self::$titleIndex = 0;
-			}
+		$titles = ScoreHudSettings::getTitles();
 
-			$title = $titles[self::$titleIndex];
+		if($titles === []){
+			return $title;
+		}
 
-			if($calledFromTask){
-				self::$titleIndex++;
-			}
+		if(!isset($titles[self::$titleIndex])){
+			self::$titleIndex = 0;
+		}
+
+		$title = $titles[self::$titleIndex];
+
+		if($calledFromTask){
+			self::$titleIndex++;
 		}
 
 		return $title;

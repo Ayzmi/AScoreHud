@@ -38,6 +38,8 @@ use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\session\PlayerSession;
 use Ifera\ScoreHud\utils\Utils;
 use function array_merge;
+use function array_unique;
+use function array_values;
 
 class ScoreboardHelper{
 
@@ -51,19 +53,20 @@ class ScoreboardHelper{
 	}
 
 	public static function createDefault(PlayerSession $session): Scoreboard{
-		$tags = [];
-
-		foreach(self::resolveLines($lines = ScoreHudSettings::getDefaultBoard()) as $tagName){
-			$tags[] = self::constructTag($session, $tagName);
-		}
-
-		return new Scoreboard($session, $lines, $tags);
+		return self::createFromLines($session, ScoreHudSettings::getDefaultBoard());
 	}
 
 	public static function create(PlayerSession $session, string $world): Scoreboard{
+		return self::createFromLines($session, ScoreHudSettings::getScoreboard($world));
+	}
+
+	/**
+	 * @param string[] $lines
+	 */
+	private static function createFromLines(PlayerSession $session, array $lines): Scoreboard{
 		$tags = [];
 
-		foreach(self::resolveLines($lines = ScoreHudSettings::getScoreboard($world)) as $tagName){
+		foreach(self::resolveLines($lines) as $tagName){
 			$tags[] = self::constructTag($session, $tagName);
 		}
 
@@ -71,7 +74,10 @@ class ScoreboardHelper{
 	}
 
 	/**
-	 * Separates the tags from the lines and returns all the tag names
+	 * Separates the tags from the lines and returns all the tag names.
+	 *
+	 * @param string[] $lines
+	 * @return string[]
 	 */
 	public static function resolveLines(array $lines): array{
 		$tags = [];
@@ -80,6 +86,8 @@ class ScoreboardHelper{
 			$tags = array_merge($tags, Utils::resolveTags($line));
 		}
 
-		return $tags;
+		// A tag may be used on several lines. Resolving it once is enough
+		// because every ScoreTag keeps the latest value.
+		return array_values(array_unique($tags));
 	}
 }

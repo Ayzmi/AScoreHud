@@ -34,20 +34,26 @@ declare(strict_types = 1);
 namespace Ifera\ScoreHud\utils;
 
 use pocketmine\player\Player;
+use function array_key_exists;
 
 class HelperUtils{
 
-	private static $players = [];
+	/** @var array<string, true> */
+	private static array $disabled = [];
 
 	public static function disable(Player $player): void{
-		self::$players[$player->getUniqueId()->toString()] = $player;
+		self::$disabled[$player->getUniqueId()->toString()] = true;
 	}
 
 	public static function destroy(Player $player): void{
-		unset(self::$players[$player->getUniqueId()->toString()]);
+		unset(self::$disabled[$player->getUniqueId()->toString()]);
 	}
 
 	public static function isDisabled(Player $player): bool{
-		return isset(self::$players[$player->getUniqueId()->toString()]);
+		return array_key_exists($player->getUniqueId()->toString(), self::$disabled);
+	}
+
+	public static function reset(): void{
+		self::$disabled = [];
 	}
 }

@@ -1,6 +1,6 @@
-name: ScoreHud
+name: AScoreHud
 main: Ifera\ScoreHud\ScoreHud
-version: 8.1.1
+version: 9.0.0
 api: [5.46.0]
 authors:
   - Ayzmi
@@ -8,6 +8,6 @@ description: Fully customizable, event driven scoreboards for Altay (API 5.46+).
 website: https://github.com/Ayzmi/ScoreHud
 
 permissions:
-  sh.command.sh:
+  ascorehud.command:
     default: true
-    description: Allow players to use /scorehud command.
+    description: Allow players to use the /ascorehud command.

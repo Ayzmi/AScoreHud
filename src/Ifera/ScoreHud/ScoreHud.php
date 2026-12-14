@@ -40,14 +40,19 @@ use Ifera\ScoreHud\session\PlayerSessionHandler;
 use Ifera\ScoreHud\task\ScoreUpdateTitleTask;
 use Ifera\ScoreHud\utils\HelperUtils;
 use Ifera\ScoreHud\utils\TitleUtils;
-use JackMD\ConfigUpdater\ConfigUpdater;
 use Ifera\ScoreHud\utils\Utils;
+use JackMD\ConfigUpdater\ConfigUpdater;
 use jackmd\scorefactory\ScoreFactory;
+use jackmd\scorefactory\ScoreFactoryException;
 use pocketmine\player\Player;
 use pocketmine\plugin\PluginBase;
 use pocketmine\utils\Config;
 use pocketmine\utils\SingletonTrait;
+use function copy;
+use function file_exists;
 use function is_array;
+use function is_dir;
+use function mkdir;
 
 class ScoreHud extends PluginBase{
 	use SingletonTrait;
@@ -55,7 +60,7 @@ class ScoreHud extends PluginBase{
 	private const CONFIG_VERSION = 11;
 	private const SCOREHUD_VERSION = 3;
 
-	private ?Config $scoreConfig;
+	private ?Config $scoreConfig = null;
 
 	/**
 	 * @return ScoreHud|null
@@ -69,6 +74,14 @@ class ScoreHud extends PluginBase{
 	}
 
 	public function onEnable(): void{
+		if($this->getServer()->getPluginManager()->getPlugin("ScoreHud") !== null){
+			$this->getLogger()->error("ScoreHud is still installed. Remove ScoreHud.phar from the plugins folder before using AScoreHud.");
+			$this->getServer()->getPluginManager()->disablePlugin($this);
+
+			return;
+		}
+
+		$this->migrateLegacyConfigs();
 		$this->loadConfigs();
 
 		if(!Utils::validateVirions($this)){
@@ -76,7 +89,6 @@ class ScoreHud extends PluginBase{
 		}
 
 		ScoreHudSettings::init($this);
-
 		$this->validateConfigs();
 
 		if(!$this->canLoad()){
@@ -85,36 +97,79 @@ class ScoreHud extends PluginBase{
 
 		if(ScoreHudSettings::isTimezoneChanged()){
 			if(Utils::setTimezone()){
-				$this->getLogger()->notice("Server timezone successfully set to " . ScoreHudSettings::getTimezone());
+				$this->getLogger()->notice("Server timezone set to " . ScoreHudSettings::getTimezone() . ".");
 			}else{
 				$this->getLogger()->error("Unable to set timezone. Invalid timezone: " . ScoreHudSettings::getTimezone() . ", provided under 'time.zone' in config.yml.");
 			}
 		}
 
 		if(ScoreHudSettings::areFlickeringTitlesEnabled()){
-			$this->getScheduler()->scheduleRepeatingTask(new ScoreUpdateTitleTask($this), ScoreHudSettings::getFlickerRate());
+			$period = ScoreHudSettings::getFlickerRate();
+			$this->getScheduler()->scheduleRepeatingTask(new ScoreUpdateTitleTask($this), $period);
+			$this->getLogger()->info("Flickering scoreboard titles enabled (period: " . ($period / 20) . "s).");
 		}
 
 		$this->getServer()->getPluginManager()->registerEvents(new PlayerSessionHandler(), $this);
 		$this->getServer()->getPluginManager()->registerEvents(new EventListener($this), $this);
 
-		$this->getServer()->getCommandMap()->register("scorehud", new ScoreHudCommand($this));
+		$this->getServer()->getCommandMap()->register("ascorehud", new ScoreHudCommand($this));
 
-		if (ScoreHudSettings::isTagFactoryEnabled()) TagsFactory::init($this);
+		if(ScoreHudSettings::isTagFactoryEnabled()){
+			TagsFactory::init($this);
+		}else{
+			$this->getLogger()->notice("Built-in tag factory is disabled. Only tags supplied by other plugins will be shown.");
+		}
+
+		$this->getLogger()->info("AScoreHud v" . $this->getDescription()->getVersion() . " enabled for Altay " . $this->getServer()->getVersion() . ".");
 	}
 
 	public function onDisable(): void{
-		$this->scoreConfig = null;
-
-		ScoreHudSettings::destroy();
 		PlayerManager::destroyAll();
+		HelperUtils::reset();
+		ScoreHudSettings::destroy();
 
+		$this->scoreConfig = null;
 		self::$instance = null;
+	}
+
+	/**
+	 * Copy config files from the old ScoreHud data folder when a server is
+	 * upgrading to the AScoreHud name.
+	 */
+	private function migrateLegacyConfigs(): void{
+		$newPath = $this->getDataFolder();
+		$basePath = $this->getServer()->getDataPath();
+		$legacyPaths = [
+			$basePath . "plugin_data" . DIRECTORY_SEPARATOR . "ScoreHud" . DIRECTORY_SEPARATOR,
+			$basePath . "plugins" . DIRECTORY_SEPARATOR . "ScoreHud" . DIRECTORY_SEPARATOR
+		];
+
+		if(!is_dir($newPath)){
+			@mkdir($newPath, 0777, true);
+		}
+
+		foreach($legacyPaths as $legacyPath){
+			if($legacyPath === $newPath || !is_dir($legacyPath)){
+				continue;
+			}
+
+			foreach(["config.yml", "scorehud.yml"] as $fileName){
+				$source = $legacyPath . $fileName;
+				$target = $newPath . $fileName;
+
+				if(!file_exists($source) || file_exists($target)){
+					continue;
+				}
+
+				if(copy($source, $target)){
+					$this->getLogger()->info("Migrated $fileName from the old ScoreHud data folder.");
+				}
+			}
+		}
 	}
 
 	private function loadConfigs(): void{
 		$this->saveDefaultConfig();
-
 		$this->saveResource("scorehud.yml");
 		$this->scoreConfig = new Config($this->getDataFolder() . "scorehud.yml", Config::YAML);
 	}
@@ -141,18 +196,19 @@ class ScoreHud extends PluginBase{
 	private function canLoad(): bool{
 		$load = true;
 		$errors = [];
+		$defaultBoard = ScoreHudSettings::getDefaultBoard();
 
-		if(!ScoreHudSettings::isMultiWorld() && empty(ScoreHudSettings::getDefaultBoard())){
+		if(!ScoreHudSettings::isMultiWorld() && $defaultBoard === []){
 			$load = false;
 			$errors[] = "Please set the lines under 'default-board' properly, in scorehud.yml.";
 		}
 
-		if(ScoreHudSettings::useDefaultBoard() && empty(ScoreHudSettings::getDefaultBoard())){
+		if(ScoreHudSettings::useDefaultBoard() && $defaultBoard === []){
 			$load = false;
 			$errors[] = "Please set the lines under 'default-board' properly, in scorehud.yml.";
 		}
 
-		if(ScoreHudSettings::areFlickeringTitlesEnabled() && empty(ScoreHudSettings::getTitles())){
+		if(ScoreHudSettings::areFlickeringTitlesEnabled() && ScoreHudSettings::getTitles() === []){
 			$load = false;
 			$errors[] = "Please set the lines under 'titles.lines' properly, in scorehud.yml.";
 		}
@@ -160,6 +216,10 @@ class ScoreHud extends PluginBase{
 		if(!is_array($this->getConfig()->get("disabled-worlds", []))){
 			$load = false;
 			$errors[] = "The 'disabled-worlds' key in config.yml must be of the type array. Please set it properly.";
+		}
+
+		if($load && ScoreHudSettings::isMultiWorld() && !ScoreHudSettings::useDefaultBoard() && ScoreHudSettings::getScoreboards() === []){
+			$this->getLogger()->warning("Multi-world mode is enabled but 'scoreboards' in scorehud.yml is empty. Players will not see a scoreboard.");
 		}
 
 		if(!$load){
@@ -174,11 +234,15 @@ class ScoreHud extends PluginBase{
 	}
 
 	public function getScoreConfig(): Config{
+		if($this->scoreConfig === null){
+			throw new \LogicException("scorehud.yml has not been loaded yet.");
+		}
+
 		return $this->scoreConfig;
 	}
 
 	public function setScore(Player $player, bool $calledFromTask): void{
-		if(!$player->isOnline()){
+		if(!$player->isOnline() || !$player->isConnected()){
 			return;
 		}
 
@@ -188,7 +252,11 @@ class ScoreHud extends PluginBase{
 			return;
 		}
 
-		ScoreFactory::setObjective($player, TitleUtils::getTitle($calledFromTask));
-		ScoreFactory::sendObjective($player);
+		try{
+			ScoreFactory::setObjective($player, TitleUtils::getTitle($calledFromTask));
+			ScoreFactory::sendObjective($player);
+		}catch(ScoreFactoryException $exception){
+			$this->getLogger()->debug("Unable to send scoreboard objective to " . $player->getName() . ": " . $exception->getMessage());
+		}
 	}
 }

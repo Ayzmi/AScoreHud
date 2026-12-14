@@ -1,4 +1,4 @@
-# Builds dist/ScoreHud.phar with the PHP binary on PATH.
+# Builds dist/AScoreHud.phar with the PHP binary on PATH.
 param(
     [string]$Php = "php"
 )

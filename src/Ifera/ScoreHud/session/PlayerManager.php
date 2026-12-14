@@ -34,23 +34,28 @@ declare(strict_types = 1);
 namespace Ifera\ScoreHud\session;
 
 use pocketmine\player\Player;
+use function array_key_exists;
 
 class PlayerManager{
 
-	/** @var PlayerSession[] */
-	private static $sessions = [];
+	/** @var array<string, PlayerSession> */
+	private static array $sessions = [];
 
 	public static function create(Player $player): void{
-		self::$sessions[$player->getUniqueId()->toString()] = $session = new PlayerSession($player);
+		$uuid = $player->getUniqueId()->toString();
+
+		if(isset(self::$sessions[$uuid])){
+			self::destroy($player);
+		}
+
+		self::$sessions[$uuid] = $session = new PlayerSession($player);
 		$session->handle();
 	}
 
 	public static function destroy(Player $player): void{
-		if(!$player->isOnline()){
-			return;
-		}
+		$uuid = $player->getUniqueId()->toString();
 
-		if(!isset(self::$sessions[$uuid = $player->getUniqueId()->toString()])){
+		if(!isset(self::$sessions[$uuid])){
 			return;
 		}
 
@@ -66,6 +71,10 @@ class PlayerManager{
 		return self::$sessions[$player->getUniqueId()->toString()];
 	}
 
+	public static function has(Player $player): bool{
+		return array_key_exists($player->getUniqueId()->toString(), self::$sessions);
+	}
+
 	/**
 	 * @return PlayerSession[]
 	 */
@@ -75,7 +84,9 @@ class PlayerManager{
 
 	public static function destroyAll(): void{
 		foreach(self::$sessions as $session){
-			self::destroy($session->getPlayer());
+			$session->close();
 		}
+
+		self::$sessions = [];
 	}
 }

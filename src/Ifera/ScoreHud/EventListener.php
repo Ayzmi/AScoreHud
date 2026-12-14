@@ -41,79 +41,133 @@ use Ifera\ScoreHud\scoreboard\ScoreTag;
 use Ifera\ScoreHud\session\PlayerManager;
 use pocketmine\event\entity\EntityTeleportEvent;
 use pocketmine\event\Listener;
+use pocketmine\event\player\PlayerRespawnEvent;
 use pocketmine\player\Player;
-use function is_null;
+use pocketmine\scheduler\ClosureTask;
 
-class EventListener implements Listener {
+class EventListener implements Listener{
 
-	/** @var ScoreHud */
-	private $plugin;
+	public function __construct(private ScoreHud $plugin){}
 
-	public function __construct(ScoreHud $plugin) {
-		$this->plugin = $plugin;
-	}
-
-	public function onWorldChange(EntityTeleportEvent $event): void {
-		if (!ScoreHudSettings::isMultiWorld()) {
-			return;
-		}
-
-		$from = $event->getFrom();
-		$to = $event->getTo();
-
-		if ($from->getWorld()->getFolderName() === $to->getWorld()->getFolderName()) {
-			return;
-		}
-
+	public function onWorldChange(EntityTeleportEvent $event): void{
 		$player = $event->getEntity();
 
-		if (!$player instanceof Player or !$player->spawned) {
+		if(!$player instanceof Player){
 			return;
 		}
 
-		PlayerManager::getNonNull($player)->handle($to->getWorld()->getFolderName());
-	}
+		$from = $event->getFrom()->getWorld()->getFolderName();
+		$to = $event->getTo()->getWorld()->getFolderName();
 
-	public function onServerTagUpdate(ServerTagUpdateEvent $event): void {
-		$this->updateServerTag($event->getTag());
-	}
-
-	public function onServerTagsUpdate(ServerTagsUpdateEvent $event): void {
-		foreach ($event->getTags() as $tag) {
-			$this->updateServerTag($tag);
-		}
-	}
-
-	public function onPlayerTagUpdate(PlayerTagUpdateEvent $event): void {
-		$this->updateTag($event->getPlayer(), $event->getTag());
-	}
-
-	public function onPlayerTagsUpdate(PlayerTagsUpdateEvent $event): void {
-		foreach ($event->getTags() as $tag) {
-			$this->updateTag($event->getPlayer(), $tag);
-		}
-	}
-
-	private function updateServerTag(ScoreTag $tag): void {
-		foreach (PlayerManager::getAll() as $session) {
-			$this->updateTag($session->getPlayer(), $tag);
-		}
-	}
-
-	private function updateTag(Player $player, ScoreTag $newTag): void {
-		if (
-			!$player->isOnline() ||
-			ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName()) ||
-			is_null($session = PlayerManager::get($player)) ||
-			is_null($scoreboard = $session->getScoreboard()) ||
-			is_null($scoreTag = $scoreboard->getTag($newTag->getName()))
-		) {
+		if($from === $to){
 			return;
 		}
 
-		$scoreTag->setValue($newTag->getValue());
+		// EntityTeleportEvent is fired before the player is actually moved.
+		// Rebuild the board on the next tick so all world tags are correct.
+		$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use ($player): void{
+			if(!$player->isOnline() || !$player->isConnected()){
+				return;
+			}
 
-		if (ScoreHudSettings::isSingleLineUpdateMode()) $scoreboard->handleSingleTagUpdate($scoreTag);
-		else $scoreboard->update()->display();
+			$session = PlayerManager::get($player);
+
+			if($session !== null){
+				$session->handle($player->getWorld()->getFolderName());
+			}
+		}), 1);
+	}
+
+	public function onRespawn(PlayerRespawnEvent $event): void{
+		$player = $event->getPlayer();
+
+		$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use ($player): void{
+			if(!$player->isOnline() || !$player->isConnected()){
+				return;
+			}
+
+			$session = PlayerManager::get($player);
+
+			if($session !== null){
+				$session->handle($player->getWorld()->getFolderName());
+			}
+		}), 1);
+	}
+
+	public function onServerTagUpdate(ServerTagUpdateEvent $event): void{
+		$this->updateServerTags([$event->getTag()]);
+	}
+
+	public function onServerTagsUpdate(ServerTagsUpdateEvent $event): void{
+		$this->updateServerTags($event->getTags());
+	}
+
+	public function onPlayerTagUpdate(PlayerTagUpdateEvent $event): void{
+		$this->updateTags($event->getPlayer(), [$event->getTag()]);
+	}
+
+	public function onPlayerTagsUpdate(PlayerTagsUpdateEvent $event): void{
+		$this->updateTags($event->getPlayer(), $event->getTags());
+	}
+
+	/**
+	 * @param ScoreTag[] $tags
+	 */
+	private function updateServerTags(array $tags): void{
+		foreach(PlayerManager::getAll() as $session){
+			$this->updateTags($session->getPlayer(), $tags);
+		}
+	}
+
+	/**
+	 * @param ScoreTag[] $newTags
+	 */
+	private function updateTags(Player $player, array $newTags): void{
+		if(!$player->isOnline() || !$player->isConnected()){
+			return;
+		}
+
+		if(ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
+			return;
+		}
+
+		$session = PlayerManager::get($player);
+
+		if($session === null){
+			return;
+		}
+
+		$scoreboard = $session->getScoreboard();
+
+		if($scoreboard === null){
+			return;
+		}
+
+		$changed = [];
+
+		foreach($newTags as $newTag){
+			if(!$newTag instanceof ScoreTag){
+				continue;
+			}
+
+			$scoreTag = $scoreboard->getTag($newTag->getName());
+
+			if($scoreTag === null){
+				continue;
+			}
+
+			$scoreTag->setValue($newTag->getValue());
+			$changed[] = $scoreTag;
+		}
+
+		if($changed === []){
+			return;
+		}
+
+		if(ScoreHudSettings::isSingleLineUpdateMode()){
+			$scoreboard->handleTagUpdates($changed);
+		}else{
+			$scoreboard->update()->display();
+		}
 	}
 }

@@ -1,2 +1,11 @@
 dist/
 *.phar
+*.phar.sha256
+release-notes.md
+.idea/
+.vscode/
+.vscode/*
+*.iml
+.DS_Store
+Thumbs.db
+virions/*/vendor/

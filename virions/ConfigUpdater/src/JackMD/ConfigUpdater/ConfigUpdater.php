@@ -35,6 +35,15 @@ namespace JackMD\ConfigUpdater;
 use pocketmine\plugin\Plugin;
 use pocketmine\scheduler\ClosureTask;
 use pocketmine\utils\Config;
+use function basename;
+use function dirname;
+use function file_exists;
+use function pathinfo;
+use function rename;
+use function trim;
+use const DIRECTORY_SEPARATOR;
+use const PATHINFO_EXTENSION;
+use const PATHINFO_FILENAME;
 
 class ConfigUpdater{
 
@@ -47,22 +56,27 @@ class ConfigUpdater{
 	 * @return bool
 	 */
 	public static function checkUpdate(Plugin $plugin, Config $config, string $configKey, int $latestVersion, string $updateMessage = ""): bool{
-		if(($config->exists($configKey)) && ((int) $config->get($configKey) === $latestVersion)){
+		if($config->exists($configKey) && ((int) $config->get($configKey) === $latestVersion)){
 			return false;
 		}
 
-		$configData = self::getConfigData($config);
-		$configPath = $configData["configPath"];
-		$originalConfig = $configData["configName"];
-		$oldConfig = $configData["oldConfigName"];
+		$configPath = dirname($config->getPath()) . DIRECTORY_SEPARATOR;
+		$configName = basename($config->getPath());
+		$extension = pathinfo($configName, PATHINFO_EXTENSION);
+		$baseName = pathinfo($configName, PATHINFO_FILENAME);
+		$oldConfigName = $baseName . "_old" . ($extension !== "" ? "." . $extension : "");
 
 		if(trim($updateMessage) === ""){
-			$updateMessage = "Your $originalConfig file is outdated. Your old $originalConfig has been saved as $oldConfig and a new $originalConfig file has been generated. Please update accordingly.";
+			$updateMessage = "Your $configName file is outdated. Your old $configName has been saved as $oldConfigName and a new $configName file has been generated. Please update accordingly.";
 		}
 
-		rename($configPath . $originalConfig, $configPath . $oldConfig);
+		if(file_exists($configPath . $configName) && !rename($configPath . $configName, $configPath . $oldConfigName)){
+			$plugin->getLogger()->error("Unable to archive the outdated $configName file. Please check file permissions.");
 
-		$plugin->saveResource($originalConfig);
+			return false;
+		}
+
+		$plugin->saveResource($configName);
 
 		$task = new ClosureTask(function() use ($plugin, $updateMessage): void{
 			$plugin->getLogger()->critical($updateMessage);
@@ -72,33 +86,5 @@ class ConfigUpdater{
 		$plugin->getScheduler()->scheduleDelayedTask($task, 3 * 20);
 
 		return true;
-	}
-
-	/**
-	 * Returns the path to current config, the path to the config in plugins folder, the
-	 * name of the config and the name of config suffixed with old.
-	 *
-	 * @param Config $config
-	 * @return array
-	 */
-	private static function getConfigData(Config $config): array{
-		$configPath = $config->getPath();
-		$configData = explode(".", basename($configPath));
-
-		$configName = $configData[0];
-		$configExtension = $configData[1];
-
-		$originalConfigName = $configName . "." . $configExtension;
-		$oldConfigName = $configName . "_old." . $configExtension;
-
-		$configPath = str_replace($originalConfigName, "", $configPath);
-		$pluginPath = str_replace("plugin_data", "plugins", $configPath);
-
-		return [
-			"configPath"    => $configPath,
-			"pluginPath"    => $pluginPath,
-			"configName"    => $originalConfigName,
-			"oldConfigName" => $oldConfigName
-		];
 	}
 }

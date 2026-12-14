@@ -40,18 +40,15 @@ use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\utils\HelperUtils;
 use jackmd\scorefactory\ScoreFactory;
 use pocketmine\player\Player;
-use function is_null;
 
 class PlayerSession{
 
-	/** @var ScoreHud */
 	private ScoreHud $plugin;
-	/** @var Scoreboard|null */
-	private ?Scoreboard $scoreboard;
+	private ?Scoreboard $scoreboard = null;
+	private ?string $world = null;
 
 	public function __construct(private Player $player){
 		$this->plugin = ScoreHud::getInstance();
-		$this->scoreboard = null;
 	}
 
 	public function getPlayer(): Player{
@@ -66,60 +63,68 @@ class PlayerSession{
 		$this->scoreboard = $scoreboard;
 	}
 
-	public function handle(string $world = null, bool $calledFromTask = false): void{
+	public function getWorld(): ?string{
+		return $this->world;
+	}
+
+	public function handle(?string $world = null, bool $calledFromTask = false): void{
 		$player = $this->player;
 
-		if(!$player->isOnline() || HelperUtils::isDisabled($player)){
+		if(!$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player)){
 			return;
 		}
 
 		$world = $world ?? $player->getWorld()->getFolderName();
 
-		// remove scoreboard if player is in a world where scoreboard is disabled
+		// Remove the board when the player enters a disabled world.
 		if(ScoreHudSettings::isInDisabledWorld($world)){
 			ScoreFactory::removeObjective($player);
+			$this->scoreboard = null;
+			$this->world = null;
 
 			return;
 		}
 
-		// check for multi world board first
-		if(ScoreHudSettings::isMultiWorld()){
-			// construct the board for this level and send
-			if(ScoreHudSettings::worldExists($world)){
-				$this->plugin->setScore($player, $calledFromTask);
-
-				$scoreboard = ScoreboardHelper::create($this, $world);
-				$scoreboard->update()->display();
-
-				$this->scoreboard = $scoreboard;
+		// Check for a per-world board first.
+		if(ScoreHudSettings::isMultiWorld() && ScoreHudSettings::worldExists($world)){
+			if($calledFromTask && $this->scoreboard !== null && $this->world === $world){
+				$this->plugin->setScore($player, true);
+				$this->scoreboard->display();
 
 				return;
 			}
 
-			// use the default board since the scoreboard for the world is unknown
-			if(ScoreHudSettings::useDefaultBoard()){
-				$this->constructDefaultBoard($calledFromTask);
+			$this->plugin->setScore($player, $calledFromTask);
 
-				return;
-			}
+			$scoreboard = ScoreboardHelper::create($this, $world);
+			$scoreboard->update()->display();
 
-			// no scoreboard is to be displayed
+			$this->scoreboard = $scoreboard;
+			$this->world = $world;
+
+			return;
+		}
+
+		// Fall back to the default board when multi-world is enabled but
+		// the current world has no board configured.
+		if(ScoreHudSettings::isMultiWorld() && !ScoreHudSettings::useDefaultBoard()){
 			ScoreFactory::removeObjective($player);
+			$this->scoreboard = null;
+			$this->world = null;
 
 			return;
 		}
 
-		// construct the default board since multi world support is not enabled
 		$this->constructDefaultBoard($calledFromTask);
 	}
 
 	/**
-	 * Used for handling default scoreboard
+	 * Used for handling the default scoreboard.
 	 */
 	private function constructDefaultBoard(bool $calledFromTask): void{
 		$this->plugin->setScore($this->player, $calledFromTask);
 
-		if($calledFromTask && !is_null($this->scoreboard)){
+		if($calledFromTask && $this->scoreboard !== null && $this->world === $this->player->getWorld()->getFolderName()){
 			$this->scoreboard->display();
 
 			return;
@@ -129,10 +134,16 @@ class PlayerSession{
 		$scoreboard->update()->display();
 
 		$this->scoreboard = $scoreboard;
+		$this->world = $this->player->getWorld()->getFolderName();
 	}
 
 	public function close(): void{
+		if($this->player->isOnline() && $this->player->isConnected()){
+			ScoreFactory::removeObjective($this->player, true);
+		}
+
 		HelperUtils::destroy($this->player);
-		ScoreFactory::removeObjective($this->player, true);
+		$this->scoreboard = null;
+		$this->world = null;
 	}
 }

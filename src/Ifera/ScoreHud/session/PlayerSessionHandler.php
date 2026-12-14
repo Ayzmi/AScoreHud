@@ -40,18 +40,16 @@ use pocketmine\event\player\PlayerQuitEvent;
 class PlayerSessionHandler implements Listener{
 
 	/**
-	 * @param PlayerJoinEvent $event
 	 * @priority LOW
 	 */
-	public function onPlayerJoin(PlayerJoinEvent $event) : void{
+	public function onPlayerJoin(PlayerJoinEvent $event): void{
 		PlayerManager::create($event->getPlayer());
 	}
 
 	/**
-	 * @param PlayerQuitEvent $event
 	 * @priority MONITOR
 	 */
-	public function onPlayerQuit(PlayerQuitEvent $event) : void{
+	public function onPlayerQuit(PlayerQuitEvent $event): void{
 		PlayerManager::destroy($event->getPlayer());
 	}
 }

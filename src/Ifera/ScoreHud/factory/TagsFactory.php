@@ -12,10 +12,14 @@ use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
 use pocketmine\scheduler\ClosureTask;
 use pocketmine\utils\Process;
+use function count;
+use function date;
+use function number_format;
+use function round;
 
-class TagsFactory {
+class TagsFactory{
 
-	public static function init(ScoreHud $plugin) {
+	public static function init(ScoreHud $plugin): void{
 		$server = $plugin->getServer();
 
 		$server->getPluginManager()->registerEvents(new FactoryListener($plugin), $plugin);
@@ -25,35 +29,40 @@ class TagsFactory {
 			$server = $plugin->getServer();
 
 			foreach($server->getOnlinePlayers() as $player){
-				(new PlayerTagUpdateEvent($player, new ScoreTag("scorehud.ping", (string) ($player->getNetworkSession()->getPing()))))->call();
+				(new PlayerTagUpdateEvent($player, new ScoreTag("scorehud.ping", (string) ($player->getNetworkSession()->getPing() ?? 0))))->call();
 			}
 
-			(new ServerTagsUpdateEvent([
+			$serverTags = [
+				new ScoreTag("scorehud.online", (string) count($server->getOnlinePlayers())),
+				new ScoreTag("scorehud.max_online", (string) $server->getMaxPlayers()),
 				new ScoreTag("scorehud.load", (string) $server->getTickUsage()),
 				new ScoreTag("scorehud.tps", (string) $server->getTicksPerSecond()),
 				new ScoreTag("scorehud.time", date(ScoreHudSettings::getTimeFormat())),
 				new ScoreTag("scorehud.date", date(ScoreHudSettings::getDateFormat()))
-			]))->call();
+			];
 
 			if(ScoreHudSettings::areMemoryTagsEnabled()){
-				$rUsage = Process::getRealMemoryUsage();
-				$mUsage = Process::getAdvancedMemoryUsage();
+				$realUsage = Process::getRealMemoryUsage();
+				$advancedUsage = Process::getAdvancedMemoryUsage();
 
 				$globalMemory = "MAX";
-				if($server->getConfigGroup()->getProperty("memory.global-limit") > 0){
-					$globalMemory = number_format(round($server->getConfigGroup()->getProperty("memory.global-limit"), 2), 2) . " MB";
+				$globalLimit = (float) $server->getConfigGroup()->getProperty("memory.global-limit");
+
+				if($globalLimit > 0){
+					$globalMemory = number_format(round($globalLimit, 2), 2) . " MB";
 				}
 
-				(new ServerTagsUpdateEvent([
-					new ScoreTag("scorehud.memory_main_thread", number_format(round(($mUsage[0] / 1024) / 1024, 2), 2) . " MB"),
-					new ScoreTag("scorehud.memory_total", number_format(round(($mUsage[1] / 1024) / 1024, 2), 2) . " MB"),
-					new ScoreTag("scorehud.memory_virtual", number_format(round(($mUsage[2] / 1024) / 1024, 2), 2) . " MB"),
-					new ScoreTag("scorehud.memory_heap", number_format(round(($rUsage[0] / 1024) / 1024, 2), 2) . " MB"),
-					new ScoreTag("scorehud.memory_global", $globalMemory)
-				]))->call();
+				$serverTags[] = new ScoreTag("scorehud.memory_main_thread", number_format(round(($advancedUsage[0] / 1024) / 1024, 2), 2) . " MB");
+				$serverTags[] = new ScoreTag("scorehud.memory_total", number_format(round(($advancedUsage[1] / 1024) / 1024, 2), 2) . " MB");
+				$serverTags[] = new ScoreTag("scorehud.memory_virtual", number_format(round(($advancedUsage[2] / 1024) / 1024, 2), 2) . " MB");
+				$serverTags[] = new ScoreTag("scorehud.memory_heap", number_format(round(($realUsage[0] / 1024) / 1024, 2), 2) . " MB");
+				$serverTags[] = new ScoreTag("scorehud.memory_global", $globalMemory);
 			}
+
+			(new ServerTagsUpdateEvent($serverTags))->call();
 		});
 
 		$plugin->getScheduler()->scheduleRepeatingTask($task, ScoreHudSettings::getTagFactoryUpdatePeriod() * 20);
+		$plugin->getLogger()->info("Built-in tag factory enabled (update period: " . ScoreHudSettings::getTagFactoryUpdatePeriod() . "s).");
 	}
 }

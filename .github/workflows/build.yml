@@ -12,6 +12,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,16 +31,27 @@ jobs:
           coverage: none
 
       - name: Lint
-        run: find src virions -name "*.php" -print0 | xargs -0 -n 1 php -l > /dev/null
+        run: |
+          find src virions -name "*.php" -print0 | xargs -0 -n 1 php -l > /dev/null
+          php -l build.php > /dev/null
 
       - name: Build phar
         run: php -d phar.readonly=0 build.php
 
+      - name: Verify phar
+        run: |
+          test -f dist/AScoreHud.phar
+          cd dist
+          sha256sum -c AScoreHud.phar.sha256
+          ls -lh
+
       - name: Upload phar
         uses: actions/upload-artifact@v4
         with:
-          name: ScoreHud
-          path: dist/ScoreHud.phar
+          name: AScoreHud
+          path: |
+            dist/AScoreHud.phar
+            dist/AScoreHud.phar.sha256
           if-no-files-found: error
 
       - name: Collect release notes
@@ -57,9 +72,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
+          assets="dist/AScoreHud.phar dist/AScoreHud.phar.sha256"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release edit "$GITHUB_REF_NAME" --title "ScoreHud $version" --notes-file release-notes.md --draft=false
-            gh release upload "$GITHUB_REF_NAME" dist/ScoreHud.phar --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "AScoreHud $version" --notes-file release-notes.md --draft=false --latest
+            gh release upload "$GITHUB_REF_NAME" $assets --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/ScoreHud.phar --title "ScoreHud $version" --notes-file release-notes.md
+            gh release create "$GITHUB_REF_NAME" $assets --title "AScoreHud $version" --notes-file release-notes.md --latest
           fi

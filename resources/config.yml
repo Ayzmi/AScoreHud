@@ -1,4 +1,8 @@
 ---
+# AScoreHud configuration
+# Rebranded fork of ScoreHud, maintained by Ayzmi.
+# Original ScoreHud by Ifera (https://github.com/Ifera/ScoreHud).
+#
 # DO NOT EDIT THIS VALUE.
 # ONLY FOR INTERNAL USE.
 config-version: 11
@@ -14,11 +18,11 @@ config-version: 11
 # Apart from that difference both modes work the same. You will not notice much difference.
 line-update-mode: single
 
-# In-built support for some basic tags provided by ScoreHud.
+# In-built support for some basic tags provided by AScoreHud.
 # There used to be a separate plugin called BasicScore handling these tags however it
-# has since then been moved within ScoreHud (due to popular demand).
+# has since then been moved within AScoreHud (due to popular demand).
 tag-factory:
-  # Do you want to enable support for basic tags provided by ScoreHud.
+  # Do you want to enable support for basic tags provided by AScoreHud.
   # Default: true
   enable: true
 
@@ -28,7 +32,7 @@ tag-factory:
   # Default: 5 (seconds)
   update-period: 5
 
-  # If you want the to show memory tags on the scoreboard then set this to true.
+  # If you want to show memory tags on the scoreboard then set this to true.
   # NOTE: This could lead to a drop in performance, use only if necessary.
   enable-memory-tags: false
 
@@ -49,9 +53,7 @@ multi-world:
 # Follow the given pattern to add more worlds.
 # If you wish to not have any disabled worlds then set the key as shown below.
 # disabled-worlds: []
-disabled-worlds:
-- "world 1"
-- "world 2"
+disabled-worlds: []
 
 # Change how time is displayed on your server.
 time:
@@ -75,7 +77,7 @@ time:
     # http://php.net/manual/function.date.php
     time: "H:i:s"
 
-    # Set the date format that you want to display. Will only work
+    # Set the date format that you want to display.
     # Use {scorehud.date} tag for displaying date.
     # You need to set `tag-factory.enable` to true for these tags to work
     #

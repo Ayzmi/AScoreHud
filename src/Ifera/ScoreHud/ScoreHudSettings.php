@@ -34,15 +34,21 @@ declare(strict_types = 1);
 namespace Ifera\ScoreHud;
 
 use pocketmine\utils\Config;
+use function array_slice;
 use function in_array;
+use function is_array;
+use function is_scalar;
+use function is_string;
+use function max;
+use function strtolower;
 
 class ScoreHudSettings{
 
-	public const PREFIX = "§8[§l§6S§eH§r§8]§r ";
+	public const PREFIX = "§8[§l§6A§eS§r§8]§r ";
 
-	private static ?ScoreHud $plugin;
-	private static ?Config $config;
-	private static ?Config $scorehud;
+	private static ?ScoreHud $plugin = null;
+	private static ?Config $config = null;
+	private static ?Config $scorehud = null;
 
 	private function __construct(){}
 
@@ -63,27 +69,29 @@ class ScoreHudSettings{
 	 */
 
 	public static function getLineUpdateMode(): string{
-		return (string) strtolower(self::$config->getNested("line-update-mode", "single"));
+		$mode = strtolower((string) self::$config?->getNested("line-update-mode", "single"));
+
+		return $mode === "complete" ? "complete" : "single";
 	}
 
 	public static function isSingleLineUpdateMode(): bool{
 		return self::getLineUpdateMode() === "single";
 	}
 
-	public static function isTagFactoryEnabled(): bool {
-		return (bool) self::$config->getNested("tag-factory.enable", true);
+	public static function isTagFactoryEnabled(): bool{
+		return (bool) self::$config?->getNested("tag-factory.enable", true);
 	}
 
-	public static function getTagFactoryUpdatePeriod(): int {
-		return (int) self::$config->getNested("tag-factory.update-period", 5);
+	public static function getTagFactoryUpdatePeriod(): int{
+		return max(1, (int) self::$config?->getNested("tag-factory.update-period", 5));
 	}
 
-	public static function areMemoryTagsEnabled(): bool {
-		return (bool) self::$config->getNested("tag-factory.enable-memory-tags", false);
+	public static function areMemoryTagsEnabled(): bool{
+		return (bool) self::$config?->getNested("tag-factory.enable-memory-tags", false);
 	}
 
 	public static function isMultiWorld(): bool{
-		return (bool) self::$config->getNested("multi-world.active", false);
+		return (bool) self::$config?->getNested("multi-world.active", false);
 	}
 
 	/**
@@ -91,31 +99,56 @@ class ScoreHudSettings{
 	 * check whether the user allows for using the default scoreboard instead.
 	 */
 	public static function useDefaultBoard(): bool{
-		return self::isMultiWorld() && (bool) self::$config->getNested("multi-world.use-default", false);
+		return self::isMultiWorld() && (bool) self::$config?->getNested("multi-world.use-default", false);
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public static function getDisabledWorlds(): array{
-		return (array) self::$config->get("disabled-worlds", []);
+		$worlds = self::$config?->get("disabled-worlds", []);
+
+		if(!is_array($worlds)){
+			return [];
+		}
+
+		$result = [];
+
+		foreach($worlds as $world){
+			if(is_string($world) && $world !== ""){
+				$result[] = $world;
+			}
+		}
+
+		return $result;
 	}
 
 	public static function isInDisabledWorld(string $world): bool{
-		return in_array($world, self::getDisabledWorlds());
+		return in_array($world, self::getDisabledWorlds(), true);
 	}
 
 	public static function isTimezoneChanged(): bool{
-		return self::$config->getNested("time.zone") !== false;
+		$zone = self::$config?->getNested("time.zone", false);
+
+		return is_string($zone) && $zone !== "" && $zone !== "false";
 	}
 
 	public static function getTimezone(): string{
-		return (string) self::$config->getNested("time.zone", "America/New_York");
+		$zone = self::$config?->getNested("time.zone", "UTC");
+
+		return is_string($zone) && $zone !== "" ? $zone : "UTC";
 	}
 
 	public static function getTimeFormat(): string{
-		return (string) self::$config->getNested("time.format.time", "H:i:s");
+		$format = self::$config?->getNested("time.format.time", "H:i:s");
+
+		return is_string($format) && $format !== "" ? $format : "H:i:s";
 	}
 
 	public static function getDateFormat(): string{
-		return (string) self::$config->getNested("time.format.date", "d-m-Y");
+		$format = self::$config?->getNested("time.format.date", "d-m-Y");
+
+		return is_string($format) && $format !== "" ? $format : "d-m-Y";
 	}
 
 	/*
@@ -123,37 +156,102 @@ class ScoreHudSettings{
 	 */
 
 	public static function areFlickeringTitlesEnabled(): bool{
-		return (bool) self::$scorehud->getNested("titles.flicker", false);
+		return (bool) self::$scorehud?->getNested("titles.flicker", false);
 	}
 
 	public static function getFlickerRate(): int{
-		return ((int) self::$scorehud->getNested("titles.period", 5)) * 20;
+		return max(1, (int) self::$scorehud?->getNested("titles.period", 5)) * 20;
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public static function getTitles(): array{
-		return (array) self::$scorehud->getNested("titles.lines", []);
+		$titles = self::$scorehud?->getNested("titles.lines", []);
+
+		if(!is_array($titles)){
+			return [];
+		}
+
+		$result = [];
+
+		foreach($titles as $title){
+			if(is_string($title) && $title !== ""){
+				$result[] = $title;
+			}
+		}
+
+		return $result;
 	}
 
 	public static function getTitle(): string{
-		return (string) self::$scorehud->getNested("titles.title", "§l§aServer §dName");
+		$title = self::$scorehud?->getNested("titles.title", "§l§aServer §dName");
+
+		return is_string($title) && $title !== "" ? $title : "§l§aServer §dName";
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public static function getDefaultBoard(): array{
-		return (array) self::$scorehud->get("default-board", []);
+		$board = self::$scorehud?->get("default-board", []);
+
+		if(!is_array($board)){
+			return [];
+		}
+
+		return self::normalizeLines($board);
 	}
 
 	/**
 	 * Will return an array indexed by world name with their score lines.
 	 */
 	public static function getScoreboards(): array{
-		return (array) self::$scorehud->get("scoreboards", []);
+		$boards = self::$scorehud?->get("scoreboards", []);
+
+		return is_array($boards) ? $boards : [];
 	}
 
+	/**
+	 * @return string[]
+	 */
 	public static function getScoreboard(string $world): array{
-		return (array) self::$scorehud->getNested("scoreboards." . $world . ".lines", []);
+		$boards = self::getScoreboards();
+		$board = $boards[$world] ?? null;
+
+		if(!is_array($board)){
+			return [];
+		}
+
+		$lines = $board["lines"] ?? [];
+
+		if(!is_array($lines)){
+			return [];
+		}
+
+		return self::normalizeLines($lines);
 	}
 
 	public static function worldExists(string $world): bool{
-		return !empty(self::getScoreboard($world));
+		return self::getScoreboard($world) !== [];
+	}
+
+	/**
+	 * Scoreboards can only display 15 lines. Normalise the values and
+	 * silently drop anything that is not a string.
+	 *
+	 * @param mixed[] $lines
+	 * @return string[]
+	 */
+	public static function normalizeLines(array $lines): array{
+		$result = [];
+
+		foreach($lines as $line){
+			if(is_scalar($line)){
+				$result[] = (string) $line;
+			}
+		}
+
+		return array_slice($result, 0, 15);
 	}
 }

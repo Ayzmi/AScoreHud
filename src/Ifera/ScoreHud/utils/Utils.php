@@ -37,12 +37,16 @@ use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
 use JackMD\ConfigUpdater\ConfigUpdater;
 use jackmd\scorefactory\ScoreFactory;
+use function class_exists;
+use function date_default_timezone_set;
+use function in_array;
 use function preg_match_all;
 use function preg_quote;
+use function timezone_identifiers_list;
 
 class Utils{
 
-	private static $REGEX = "";
+	private static string $REGEX = "";
 
 	/**
 	 * Massive shout-out to Cortex/Marshall for this bit of code
@@ -59,6 +63,8 @@ class Utils{
 	/**
 	 * Massive shout-out to Cortex/Marshall for this bit of code
 	 * used from HRKChat
+	 *
+	 * @return string[]
 	 */
 	public static function resolveTags(string $line): array{
 		$tags = [];
@@ -83,7 +89,7 @@ class Utils{
 
 		foreach($requiredVirions as $name => $class){
 			if(!class_exists($class)){
-				$plugin->getLogger()->error("Bundled library missing: $name. This phar was built incorrectly.");
+				$plugin->getLogger()->error("Bundled library missing: $name. This phar was built incorrectly. Please download a fresh copy from https://github.com/Ayzmi/ScoreHud/releases.");
 				$plugin->getServer()->getPluginManager()->disablePlugin($plugin);
 				$return = false;
 
@@ -95,6 +101,12 @@ class Utils{
 	}
 
 	public static function setTimezone(): bool{
-		return date_default_timezone_set(ScoreHudSettings::getTimezone());
+		$timezone = ScoreHudSettings::getTimezone();
+
+		if(!in_array($timezone, timezone_identifiers_list(), true)){
+			return false;
+		}
+
+		return date_default_timezone_set($timezone);
 	}
 }

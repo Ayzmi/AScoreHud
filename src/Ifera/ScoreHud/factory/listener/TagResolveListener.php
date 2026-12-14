@@ -14,21 +14,22 @@ use function explode;
 use function number_format;
 use function round;
 
-class TagResolveListener implements Listener {
+class TagResolveListener implements Listener{
 
-	public function __construct(
-		private ScoreHud $plugin
-	) {}
+	public function __construct(private ScoreHud $plugin){}
 
-	public function onTagResolve(TagsResolveEvent $event) {
+	public function onTagResolve(TagsResolveEvent $event): void{
 		$player = $event->getPlayer();
 		$tag = $event->getTag();
-		$tags = explode('.', $tag->getName(), 2);
+		$parts = explode('.', $tag->getName(), 2);
+
+		if($parts[0] !== 'scorehud' || count($parts) < 2){
+			return;
+		}
+
 		$value = "";
 
-		if ($tags[0] !== 'scorehud' || count($tags) < 2) return;
-
-		switch ($tags[1]) {
+		switch($parts[1]){
 			case "name":
 			case "real_name":
 				$value = $player->getName();
@@ -55,15 +56,15 @@ class TagResolveListener implements Listener {
 			break;
 
 			case "x":
-				$value = (int) $player->getPosition()->getX();
+				$value = $player->getPosition()->getFloorX();
 			break;
 
 			case "y":
-				$value = (int) $player->getPosition()->getY();
+				$value = $player->getPosition()->getFloorY();
 			break;
 
 			case "z":
-				$value = (int) $player->getPosition()->getZ();
+				$value = $player->getPosition()->getFloorZ();
 			break;
 
 			case "load":
@@ -89,11 +90,11 @@ class TagResolveListener implements Listener {
 			break;
 
 			case "ping":
-				$value = $player->getNetworkSession()->getPing();
+				$value = $player->getNetworkSession()->getPing() ?? 0;
 			break;
 
 			case "health":
-				$value = (int) $player->getHealth();
+				$value = $player->getHealth();
 			break;
 
 			case "max_health":
@@ -101,19 +102,19 @@ class TagResolveListener implements Listener {
 			break;
 
 			case "xp_level":
-				$value = (int) $player->getXpManager()->getXpLevel();
+				$value = $player->getXpManager()->getXpLevel();
 			break;
 
 			case "xp_progress":
-				$value = (int) $player->getXpManager()->getXpProgress();
+				$value = $player->getXpManager()->getXpProgress();
 			break;
 
 			case "xp_remainder":
-				$value = (int) $player->getXpManager()->getRemainderXp();
+				$value = $player->getXpManager()->getRemainderXp();
 			break;
 
 			case "xp_current_total":
-				$value = (int) $player->getXpManager()->getCurrentTotalXp();
+				$value = $player->getXpManager()->getCurrentTotalXp();
 			break;
 
 			case "time":
@@ -127,40 +128,39 @@ class TagResolveListener implements Listener {
 			case "world_player_count":
 				$value = count($player->getWorld()->getPlayers());
 			break;
-		}
 
-		if (ScoreHudSettings::areMemoryTagsEnabled()) {
-			$rUsage = Process::getRealMemoryUsage();
-			$mUsage = Process::getAdvancedMemoryUsage();
-
-			$globalMemory = "MAX";
-			if ($this->plugin->getServer()->getConfigGroup()->getProperty("memory.global-limit") > 0) {
-				$globalMemory = number_format(round($this->plugin->getServer()->getConfigGroup()->getProperty("memory.global-limit"), 2), 2) . " MB";
-			}
-
-			switch ($tags[1]) {
-				case "memory_main_thread":
-					$value = number_format(round(($mUsage[0] / 1024) / 1024, 2), 2) . " MB";
-				break;
-
-				case "memory_total":
-					$value = number_format(round(($mUsage[1] / 1024) / 1024, 2), 2) . " MB";
-				break;
-
-				case "memory_virtual":
-					$value = number_format(round(($mUsage[2] / 1024) / 1024, 2), 2) . " MB";
-				break;
-
-				case "memory_heap":
-					$value = number_format(round(($rUsage[0] / 1024) / 1024, 2), 2) . " MB";
-				break;
-
-				case "memory_global":
-					$value = $globalMemory;
-				break;
-			}
+			case "memory_main_thread":
+			case "memory_total":
+			case "memory_virtual":
+			case "memory_heap":
+			case "memory_global":
+				if(ScoreHudSettings::areMemoryTagsEnabled()){
+					$value = $this->resolveMemoryTag($parts[1]);
+				}
+			break;
 		}
 
 		$tag->setValue((string) $value);
+	}
+
+	private function resolveMemoryTag(string $tag): string{
+		$realUsage = Process::getRealMemoryUsage();
+		$advancedUsage = Process::getAdvancedMemoryUsage();
+
+		$globalMemory = "MAX";
+		$globalLimit = (float) $this->plugin->getServer()->getConfigGroup()->getProperty("memory.global-limit");
+
+		if($globalLimit > 0){
+			$globalMemory = number_format(round($globalLimit, 2), 2) . " MB";
+		}
+
+		return match($tag){
+			"memory_main_thread" => number_format(round(($advancedUsage[0] / 1024) / 1024, 2), 2) . " MB",
+			"memory_total" => number_format(round(($advancedUsage[1] / 1024) / 1024, 2), 2) . " MB",
+			"memory_virtual" => number_format(round(($advancedUsage[2] / 1024) / 1024, 2), 2) . " MB",
+			"memory_heap" => number_format(round(($realUsage[0] / 1024) / 1024, 2), 2) . " MB",
+			"memory_global" => $globalMemory,
+			default => "0 MB"
+		};
 	}
 }
