@@ -38,6 +38,7 @@ use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\session\PlayerManager;
 use Ifera\ScoreHud\utils\HelperUtils;
 use jackmd\scorefactory\ScoreFactory;
+use jackmd\scorefactory\ScoreFactoryException;
 use pocketmine\command\Command;
 use pocketmine\command\CommandSender;
 use pocketmine\player\Player;
@@ -66,7 +67,7 @@ class ScoreHudCommand extends Command implements PluginOwned{
 			$sender->sendMessage(ScoreHudSettings::PREFIX . "§6A§eScoreHud §av" . $this->owningPlugin->getDescription()->getVersion() . "§a.");
 			$sender->sendMessage(ScoreHudSettings::PREFIX . "§7Scoreboard plugin for §bAltay §7(Minecraft Bedrock).");
 			$sender->sendMessage(ScoreHudSettings::PREFIX . "§7Rebranded fork maintained by §dAyzmi§7. Original ScoreHud by §dIfera§7.");
-			$sender->sendMessage(ScoreHudSettings::PREFIX . "§7Source: §bhttps://github.com/Ayzmi/ScoreHud");
+			$sender->sendMessage(ScoreHudSettings::PREFIX . "§7Source: §bhttps://github.com/Ayzmi/AScoreHud");
 
 			return true;
 		}
@@ -91,8 +92,16 @@ class ScoreHudCommand extends Command implements PluginOwned{
 		switch($subCommand){
 			case "on":
 				if(HelperUtils::isDisabled($sender)){
+					$session = PlayerManager::get($sender);
+
+					if($session === null){
+						$sender->sendMessage(ScoreHudSettings::PREFIX . "§cYour player session is not ready yet. Try again in a moment.");
+
+						return true;
+					}
+
 					HelperUtils::destroy($sender);
-					PlayerManager::getNonNull($sender)->handle();
+					$session->handle();
 
 					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard enabled.");
 				}else{
@@ -102,7 +111,12 @@ class ScoreHudCommand extends Command implements PluginOwned{
 
 			case "off":
 				if(!HelperUtils::isDisabled($sender)){
-					ScoreFactory::removeObjective($sender);
+					try{
+						ScoreFactory::removeObjective($sender);
+					}catch(ScoreFactoryException $exception){
+						$this->owningPlugin->getLogger()->debug("Unable to remove the scoreboard objective: " . $exception->getMessage());
+					}
+
 					HelperUtils::disable($sender);
 
 					$sender->sendMessage(ScoreHudSettings::PREFIX . "§aScoreboard disabled. Use §e/ascorehud on§a to show it again.");

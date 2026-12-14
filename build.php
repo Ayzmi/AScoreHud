@@ -8,8 +8,9 @@ declare(strict_types=1);
  * Usage (from the repository root):
  *   php -d phar.readonly=0 build.php
  *
- * The phar bundles the plugin sources, its resources and the virions in
- * virions/ so the resulting file is self-contained (no libs folder needed).
+ * The phar bundles the plugin sources, its resources and the vendored libraries
+ * that live under src/. The Altay plugin hub uses the same layout, so a phar
+ * built by the hub contains everything the plugin needs at runtime.
  */
 
 const PLUGIN_NAME = 'AScoreHud';
@@ -22,7 +23,7 @@ if((int) ini_get('phar.readonly') !== 0){
 
 $root = __DIR__;
 
-foreach(['plugin.yml', 'LICENSE', 'resources', 'src', 'virions/ScoreFactory/src', 'virions/ConfigUpdater/src'] as $required){
+foreach(['plugin.yml', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'resources', 'src', 'src/jackmd/scorefactory', 'src/jackmd/ConfigUpdater'] as $required){
 	if(!file_exists($root . '/' . $required)){
 		fwrite(STDERR, "Missing required path: $required" . PHP_EOL);
 		exit(1);
@@ -71,14 +72,12 @@ $phar->startBuffering();
 // Plugin manifest, license and embedded resources.
 $phar->addFile($root . '/plugin.yml', 'plugin.yml');
 $phar->addFile($root . '/LICENSE', 'LICENSE');
+$phar->addFile($root . '/THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md');
 addFiles($phar, $root, 'resources', 'resources/');
 
-// Plugin classes.
+// Plugin classes and vendored libraries. Everything lives under src/ so the
+// Altay plugin hub packages it automatically.
 addFiles($phar, $root, 'src', 'src/');
-
-// Virion classes, merged into src/ with their original namespaces.
-addFiles($phar, $root, 'virions/ScoreFactory/src', 'src/');
-addFiles($phar, $root, 'virions/ConfigUpdater/src', 'src/');
 
 $phar->setStub('<?php __HALT_COMPILER();');
 

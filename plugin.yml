@@ -1,11 +1,12 @@
 name: AScoreHud
 main: Ifera\ScoreHud\ScoreHud
-version: 9.0.0
+version: 9.0.1
 api: [5.46.0]
 authors:
   - Ayzmi
 description: Fully customizable, event driven scoreboards for Altay (API 5.46+).
-website: https://github.com/Ayzmi/ScoreHud
+website: https://github.com/Ayzmi/AScoreHud
+prefix: AScoreHud
 
 permissions:
   ascorehud.command:

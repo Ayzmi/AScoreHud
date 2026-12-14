@@ -8,4 +8,21 @@ release-notes.md
 *.iml
 .DS_Store
 Thumbs.db
-virions/*/vendor/
+
+# Altay / PocketMine-MP server runtime files
+/server.properties
+/server.log
+/server.lock
+/plugin_list.yml
+/pocketmine.yml
+/banned-ips.txt
+/banned-players.txt
+/ops.txt
+/white-list.txt
+/identity.key
+/worlds/
+/players/
+/plugins/
+/plugin_data/
+/resource_packs/
+/log_archive/

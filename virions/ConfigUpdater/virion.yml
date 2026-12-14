@@ -1,6 +1,0 @@
-name: ConfigUpdater
-version: 2.1.0
-api: [5.46.0]
-antigen: JackMD\ConfigUpdater
-author: Ifera
-php: 8.1

@@ -30,7 +30,7 @@ declare(strict_types = 1);
  * ------------------------------------------------------------------------
  */
 
-namespace JackMD\ConfigUpdater;
+namespace jackmd\ConfigUpdater;
 
 use pocketmine\plugin\Plugin;
 use pocketmine\scheduler\ClosureTask;

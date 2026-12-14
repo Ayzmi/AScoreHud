@@ -41,7 +41,7 @@ use Ifera\ScoreHud\task\ScoreUpdateTitleTask;
 use Ifera\ScoreHud\utils\HelperUtils;
 use Ifera\ScoreHud\utils\TitleUtils;
 use Ifera\ScoreHud\utils\Utils;
-use JackMD\ConfigUpdater\ConfigUpdater;
+use jackmd\ConfigUpdater\ConfigUpdater;
 use jackmd\scorefactory\ScoreFactory;
 use jackmd\scorefactory\ScoreFactoryException;
 use pocketmine\player\Player;
@@ -120,7 +120,7 @@ class ScoreHud extends PluginBase{
 			$this->getLogger()->notice("Built-in tag factory is disabled. Only tags supplied by other plugins will be shown.");
 		}
 
-		$this->getLogger()->info("AScoreHud v" . $this->getDescription()->getVersion() . " enabled for Altay " . $this->getServer()->getVersion() . ".");
+		$this->getLogger()->info("AScoreHud v" . $this->getDescription()->getVersion() . " enabled on " . $this->getServer()->getName() . " " . $this->getServer()->getPocketMineVersion() . " (API " . $this->getServer()->getApiVersion() . ", Minecraft " . $this->getServer()->getVersion() . ").");
 	}
 
 	public function onDisable(): void{

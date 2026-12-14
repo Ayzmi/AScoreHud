@@ -1,9 +1,9 @@
-<img align="right" width="auto" height="240" src="meta/AScoreHud.PNG" alt="AScoreHud scoreboard preview">
+<img align="right" width="auto" height="240" src="https://raw.githubusercontent.com/Ayzmi/AScoreHud/master/meta/AScoreHud.PNG" alt="AScoreHud scoreboard preview">
 
 # AScoreHud
 
-[![Latest release](https://img.shields.io/github/v/release/Ayzmi/ScoreHud?label=release)](https://github.com/Ayzmi/ScoreHud/releases/latest)
-[![License](https://img.shields.io/github/license/Ayzmi/ScoreHud)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Ayzmi/AScoreHud?label=release)](https://github.com/Ayzmi/AScoreHud/releases/latest)
+[![License](https://img.shields.io/github/license/Ayzmi/AScoreHud)](LICENSE)
 [![Altay](https://img.shields.io/badge/Altay-5.46%2B-blue)](https://getaltay.org)
 [![Minecraft](https://img.shields.io/badge/Minecraft-Bedrock-green)](https://www.minecraft.net)
 
@@ -15,6 +15,21 @@ self-contained phar that players can install in one step.
 > **Original project:** ScoreHud was created by [Ifera](https://github.com/Ifera) (JackMD).
 > AScoreHud is maintained by [Ayzmi](https://github.com/Ayzmi). The original authors and license are
 > credited below.
+
+## Why AScoreHud?
+
+The original ScoreHud is a great plugin, but its Altay hub build is based on a virion layout that
+the hub cannot package by itself. AScoreHud keeps the same developer API and adds the fixes needed
+for a self-contained Altay build:
+
+- **Hub-ready packaging.** ScoreFactory and ConfigUpdater live under `src/`, so the Altay hub can
+  build a working phar from `plugin.yml`, `src/` and `resources/` alone.
+- **Accurate scoreboard updates.** Tag changes are batched, duplicate lines stay unique and health
+  or XP values are read after the server applies the event.
+- **Safer world handling.** Boards are rebuilt after teleports and respawns and removed cleanly in
+  disabled worlds.
+- **Drop-in migration.** The PHP namespace, events and tags stay compatible, and the old
+  `ScoreHud` config folder is migrated automatically.
 
 ## Features
 
@@ -38,19 +53,20 @@ self-contained phar that players can install in one step.
 
 ## Installation
 
-1. Download `AScoreHud.phar` from [Releases](https://github.com/Ayzmi/ScoreHud/releases/latest).
+1. Download `AScoreHud.phar` from [Releases](https://github.com/Ayzmi/AScoreHud/releases/latest)
+   or from the [Altay plugin hub](https://hub.getaltay.org/).
 2. Put it in the server's `plugins/` folder.
 3. Remove any old `ScoreHud.phar` so two scoreboard plugins do not fight over the same objective.
 4. Start the server once, then stop it again so the default configs are written.
 5. Edit `plugin_data/AScoreHud/config.yml` and `plugin_data/AScoreHud/scorehud.yml`
-   (on older builds the folder may be `plugins/AScoreHud/`).
+   (the folder is created on first start).
 6. Restart the server. `plugins` in the console should list `AScoreHud`.
 
 ### Upgrading from ScoreHud
 
-On first start AScoreHud copies `config.yml` and `scorehud.yml` from the old `ScoreHud` data folder
-when the new files do not exist yet. Your boards and tags keep working. The plugin name, command and
-phar are new, so remove the old phar afterwards.
+On first start AScoreHud copies `config.yml` and `scorehud.yml` from the old `plugin_data/ScoreHud`
+folder when the new files do not exist yet. Your boards and tags keep working. The plugin name,
+command and phar are new, so remove the old phar afterwards.
 
 ## Configuration
 
@@ -120,16 +136,18 @@ Windows PowerShell:
 ```
 
 The phar is written to `dist/AScoreHud.phar`, together with `dist/AScoreHud.phar.sha256`.
-The build bundles the plugin sources and the vendored libraries in `virions/` (ScoreFactory and
+The build bundles the plugin sources and the vendored libraries under `src/` (ScoreFactory and
 ConfigUpdater) into one file, so the result is self-contained.
+
+The same layout is what the Altay plugin hub packages from a release tag, which is why the
+libraries live under `src/` instead of a separate `virions/` directory.
 
 ### Project layout
 
 ```
-src/                    Plugin sources (namespace kept as Ifera\ScoreHud for API compatibility)
+src/Ifera/ScoreHud/     Plugin sources (namespace kept as Ifera\ScoreHud for API compatibility)
+src/jackmd/             Vendored ScoreFactory and ConfigUpdater libraries
 resources/              Default config files
-virions/ScoreFactory/   Altay fork of the scoreboard library
-virions/ConfigUpdater/  Config migration library
 build.php               Phar builder
 .github/workflows/      CI build and tagged releases
 changelogs/             Release notes used by the release workflow
@@ -141,11 +159,22 @@ Pushing a tag that starts with `v` runs the release workflow: it lints the sourc
 `AScoreHud.phar`, verifies its SHA-256 checksum and attaches both files to a GitHub release.
 
 ```bash
-git tag v9.0.0
-git push origin v9.0.0
+git tag v9.0.1
+git push origin v9.0.1
 ```
 
 Update `version` in `plugin.yml` and add `changelogs/<version>.md` before tagging.
+
+### Altay plugin hub
+
+The hub builds a plugin from a public GitHub tag and packages only `plugin.yml`, `src/` and
+`resources/`. AScoreHud is laid out for exactly that flow: the vendored libraries are part of
+`src/`, so the hub build contains everything the plugin needs at runtime.
+
+1. Push a tag such as `v9.0.1`.
+2. Open [hub.getaltay.org/submit](https://hub.getaltay.org/submit).
+3. Pick the repository and the new tag. Use an unused version number.
+4. Wait for moderator review before the plugin appears in the hub.
 
 ## Developer API
 

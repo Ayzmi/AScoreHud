@@ -1,8 +1,0 @@
-name: ScoreFactory
-version: 3.3.0
-api: [5.46.0]
-antigen: jackmd\scorefactory
-authors:
-- JackMD
-- TwistedAsylumMC
-php: 8.1

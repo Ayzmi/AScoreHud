@@ -24,6 +24,11 @@ use function count;
 
 class FactoryListener implements Listener{
 
+	/** @var array<string, true> */
+	private array $pendingHealthUpdates = [];
+	/** @var array<string, true> */
+	private array $pendingXpUpdates = [];
+
 	public function __construct(private ScoreHud $plugin){}
 
 	public function onJoin(PlayerJoinEvent $event): void{
@@ -50,7 +55,7 @@ class FactoryListener implements Listener{
 			return;
 		}
 
-		$this->updateHealth($player);
+		$this->scheduleHealthUpdate($player);
 	}
 
 	public function onRegainHealth(EntityRegainHealthEvent $event): void{
@@ -60,7 +65,7 @@ class FactoryListener implements Listener{
 			return;
 		}
 
-		$this->updateHealth($player);
+		$this->scheduleHealthUpdate($player);
 	}
 
 	public function onExperienceChange(PlayerExperienceChangeEvent $event): void{
@@ -70,12 +75,7 @@ class FactoryListener implements Listener{
 			return;
 		}
 
-		(new PlayerTagsUpdateEvent($player, [
-			new ScoreTag("scorehud.xp_level", (string) $player->getXpManager()->getXpLevel()),
-			new ScoreTag("scorehud.xp_progress", (string) $player->getXpManager()->getXpProgress()),
-			new ScoreTag("scorehud.xp_remainder", (string) $player->getXpManager()->getRemainderXp()),
-			new ScoreTag("scorehud.xp_current_total", (string) $player->getXpManager()->getCurrentTotalXp())
-		]))->call();
+		$this->scheduleXpUpdate($player);
 	}
 
 	public function onMove(PlayerMoveEvent $event): void{
@@ -139,6 +139,56 @@ class FactoryListener implements Listener{
 			new ScoreTag("scorehud.health", (string) $player->getHealth()),
 			new ScoreTag("scorehud.max_health", (string) $player->getMaxHealth())
 		]))->call();
+	}
+
+	/**
+	 * Damage and healing events fire before the health value is changed.
+	 * Update on the next tick and coalesce multiple events for one player.
+	 */
+	private function scheduleHealthUpdate(Player $player): void{
+		$uuid = $player->getUniqueId()->toString();
+
+		if(isset($this->pendingHealthUpdates[$uuid])){
+			return;
+		}
+
+		$this->pendingHealthUpdates[$uuid] = true;
+
+		$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use ($player, $uuid): void{
+			unset($this->pendingHealthUpdates[$uuid]);
+
+			if($player->isOnline()){
+				$this->updateHealth($player);
+			}
+		}), 1);
+	}
+
+	/**
+	 * Experience events fire before the new level is applied as well.
+	 */
+	private function scheduleXpUpdate(Player $player): void{
+		$uuid = $player->getUniqueId()->toString();
+
+		if(isset($this->pendingXpUpdates[$uuid])){
+			return;
+		}
+
+		$this->pendingXpUpdates[$uuid] = true;
+
+		$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use ($player, $uuid): void{
+			unset($this->pendingXpUpdates[$uuid]);
+
+			if(!$player->isOnline()){
+				return;
+			}
+
+			(new PlayerTagsUpdateEvent($player, [
+				new ScoreTag("scorehud.xp_level", (string) $player->getXpManager()->getXpLevel()),
+				new ScoreTag("scorehud.xp_progress", (string) $player->getXpManager()->getXpProgress()),
+				new ScoreTag("scorehud.xp_remainder", (string) $player->getXpManager()->getRemainderXp()),
+				new ScoreTag("scorehud.xp_current_total", (string) $player->getXpManager()->getCurrentTotalXp())
+			]))->call();
+		}), 1);
 	}
 
 	private function updateOnlineCount(): void{

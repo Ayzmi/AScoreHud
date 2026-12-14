@@ -35,7 +35,7 @@ namespace Ifera\ScoreHud\utils;
 
 use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
-use JackMD\ConfigUpdater\ConfigUpdater;
+use jackmd\ConfigUpdater\ConfigUpdater;
 use jackmd\scorefactory\ScoreFactory;
 use function class_exists;
 use function date_default_timezone_set;
@@ -89,7 +89,7 @@ class Utils{
 
 		foreach($requiredVirions as $name => $class){
 			if(!class_exists($class)){
-				$plugin->getLogger()->error("Bundled library missing: $name. This phar was built incorrectly. Please download a fresh copy from https://github.com/Ayzmi/ScoreHud/releases.");
+				$plugin->getLogger()->error("Bundled library missing: $name. This phar was built incorrectly. Please download a fresh copy from https://github.com/Ayzmi/AScoreHud/releases.");
 				$plugin->getServer()->getPluginManager()->disablePlugin($plugin);
 				$return = false;
 

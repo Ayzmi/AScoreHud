@@ -32,7 +32,7 @@ jobs:
 
       - name: Lint
         run: |
-          find src virions -name "*.php" -print0 | xargs -0 -n 1 php -l > /dev/null
+          find src -name "*.php" -print0 | xargs -0 -n 1 php -l > /dev/null
           php -l build.php > /dev/null
 
       - name: Build phar

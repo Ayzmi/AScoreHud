@@ -67,22 +67,17 @@ default-board:
 # If you want to display different scoreboards for every world
 # then set 'multi-world.active' to true in config.yml.
 #
-# After that edit the following to suit your needs.
-scoreboards:
+# After that add one entry per world folder name. The example below is
+# commented out so a fresh install does not accidentally replace the board
+# in a world called "world".
+#
 # EXAMPLE CONFIGURATION:
 # ------------------
-# "world name":    | The name of the world. Enclose it in inverted commas.
-#   lines:         | This key is important. And the plugin won't function without it.
-#   - "Line #1"    | Line number one. You can use any of the above tags.
-#   - "Line #2"    | You can add a maximum of 15 lines.
-#-------------------
-  "world":
-    lines:
-    - "§dName: §5{scorehud.name}"
-    - "§bOnline: §a{scorehud.online} §c/ §d{scorehud.max_online}"
-  "world 2":
-    lines:
-    - "§dName: §5{scorehud.name}"
-    - "§dTPS: §5{scorehud.tps}"
-    - "§bLoad: §a{scorehud.load}"
+# scoreboards:
+#   "world name":    | The name of the world. Enclose it in inverted commas.
+#     lines:         | This key is important. And the plugin won't function without it.
+#     - "Line #1"    | Line number one. You can use any of the above tags.
+#     - "Line #2"    | You can add a maximum of 15 lines.
+# -------------------
+scoreboards: {}
 ...

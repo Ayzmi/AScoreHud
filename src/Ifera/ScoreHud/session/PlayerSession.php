@@ -39,6 +39,7 @@ use Ifera\ScoreHud\ScoreHud;
 use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\utils\HelperUtils;
 use jackmd\scorefactory\ScoreFactory;
+use jackmd\scorefactory\ScoreFactoryException;
 use pocketmine\player\Player;
 
 class PlayerSession{
@@ -78,7 +79,10 @@ class PlayerSession{
 
 		// Remove the board when the player enters a disabled world.
 		if(ScoreHudSettings::isInDisabledWorld($world)){
-			ScoreFactory::removeObjective($player);
+			if($this->scoreboard !== null || $this->world !== null){
+				$this->removeObjective();
+			}
+
 			$this->scoreboard = null;
 			$this->world = null;
 
@@ -108,7 +112,10 @@ class PlayerSession{
 		// Fall back to the default board when multi-world is enabled but
 		// the current world has no board configured.
 		if(ScoreHudSettings::isMultiWorld() && !ScoreHudSettings::useDefaultBoard()){
-			ScoreFactory::removeObjective($player);
+			if($this->scoreboard !== null || $this->world !== null){
+				$this->removeObjective();
+			}
+
 			$this->scoreboard = null;
 			$this->world = null;
 
@@ -138,12 +145,22 @@ class PlayerSession{
 	}
 
 	public function close(): void{
-		if($this->player->isOnline() && $this->player->isConnected()){
-			ScoreFactory::removeObjective($this->player, true);
-		}
+		$this->removeObjective(true);
 
 		HelperUtils::destroy($this->player);
 		$this->scoreboard = null;
 		$this->world = null;
+	}
+
+	private function removeObjective(bool $removeCache = false): void{
+		if(!$this->player->isOnline() || !$this->player->isConnected()){
+			return;
+		}
+
+		try{
+			ScoreFactory::removeObjective($this->player, $removeCache);
+		}catch(ScoreFactoryException){
+			// The player may have disconnected between the check and the send.
+		}
 	}
 }

@@ -37,6 +37,7 @@ use Ifera\ScoreHud\ScoreHudSettings;
 use Ifera\ScoreHud\session\PlayerSession;
 use Ifera\ScoreHud\utils\HelperUtils;
 use jackmd\scorefactory\ScoreFactory;
+use jackmd\scorefactory\ScoreFactoryException;
 use function array_keys;
 use function array_values;
 use function str_contains;
@@ -153,39 +154,33 @@ class Scoreboard{
 	}
 
 	/**
-	 * Updates all lines containing one of the given tags. Lines are only
-	 * recalculated and sent once, even when several tags share a line.
+	 * Updates all lines containing one of the given tags. The whole board is
+	 * reformatted so duplicate lines stay unique, but only lines whose final
+	 * text changed are sent to the client.
 	 *
 	 * @param ScoreTag[] $tags
 	 */
 	public function handleTagUpdates(array $tags): self{
 		$player = $this->session->getPlayer();
 
-		if(!$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
+		if($tags === [] || !$player->isOnline() || !$player->isConnected() || HelperUtils::isDisabled($player) || ScoreHudSettings::isInDisabledWorld($player->getWorld()->getFolderName())){
 			return $this;
 		}
 
-		$processedTags = $this->getProcessedTags();
-		$linesToSend = [];
+		$previous = $this->formattedLines;
 
-		foreach($tags as $tag){
-			if(!$tag instanceof ScoreTag){
-				continue;
-			}
+		$this->update();
 
-			foreach($this->getLinesOfTag($tag) as $index){
-				if(isset($linesToSend[$index])){
+		try{
+			foreach($this->formattedLines as $index => $line){
+				if(($previous[$index] ?? null) === $line){
 					continue;
 				}
 
-				$line = $this->formatLine($this->getLine($index), $processedTags);
-				$this->formattedLines[$index] = $line;
-				$linesToSend[$index] = $line;
+				ScoreFactory::sendLine($player, $index + 1, ScoreFactory::setScoreLine($player, $index + 1, $line));
 			}
-		}
-
-		foreach($linesToSend as $index => $line){
-			ScoreFactory::sendLine($player, $index + 1, ScoreFactory::setScoreLine($player, $index + 1, $line));
+		}catch(ScoreFactoryException){
+			// The player may have disconnected between the guard and the send.
 		}
 
 		return $this;
@@ -252,31 +247,24 @@ class Scoreboard{
 			return $this;
 		}
 
-		$i = 0;
+		try{
+			$i = 0;
 
-		foreach($this->formattedLines as $formattedLine){
-			$i++;
+			foreach($this->formattedLines as $formattedLine){
+				$i++;
 
-			if($i > 15){
-				break;
+				if($i > 15){
+					break;
+				}
+
+				ScoreFactory::setScoreLine($player, $i, $formattedLine);
 			}
 
-			ScoreFactory::setScoreLine($player, $i, $formattedLine);
+			ScoreFactory::sendLines($player);
+		}catch(ScoreFactoryException){
+			// The player may have disconnected between the guard and the send.
 		}
-
-		ScoreFactory::sendLines($player);
 
 		return $this;
-	}
-
-	/**
-	 * @param array<string, string> $tags
-	 */
-	private function formatLine(string $line, array $tags): string{
-		if(trim($line) === ""){
-			$line = " ";
-		}
-
-		return " " . str_replace(array_keys($tags), array_values($tags), $line) . " ";
 	}
 }
